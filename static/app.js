@@ -90,32 +90,37 @@
     catch(error){$('#resultContent').innerHTML='<div class="error-panel"><b>Analysis could not be completed</b><p>'+esc(error.message)+'</p></div>';$('#resultStatus').textContent='CHECK INPUTS';}
     finally{button.disabled=false;button.innerHTML=original;}
   });
+  let analysisMapInstance=null;
   async function renderAnalysisMap(result,endpoint){
-    const panel=$('#analysisMap'),base=$('#analysisBase'),overlay=$('#analysisOverlay');if(!panel||!base||!overlay)return;
+    const panel=$('#analysisMap'),host=$('#analysisLeafletMap');if(!panel||!host)return;
     try{
-      if(!mapData){const response=await fetch('/api/map');if(!response.ok)throw new Error('Map data unavailable');mapData=await response.json();}
-      base.replaceChildren();overlay.replaceChildren();
-      const ns='http://www.w3.org/2000/svg',make=(tag,attrs,parent)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,v));parent.appendChild(el);return el;};
-      const lons=mapData.nodes.map(n=>n.lon),lats=mapData.nodes.map(n=>n.lat),minLon=Math.min(...lons),maxLon=Math.max(...lons),minLat=Math.min(...lats),maxLat=Math.max(...lats);
-      const xy=(lon,lat)=>[35+(lon-minLon)/(maxLon-minLon)*930,25+(maxLat-lat)/(maxLat-minLat)*370];
-      make('rect',{x:0,y:0,width:1000,height:420,class:'analysis-map-land'},base);
-      mapData.roads.forEach(e=>{const a=mapData.nodes.find(n=>n.id===e.source),b=mapData.nodes.find(n=>n.id===e.target);if(!a||!b)return;const p=xy(a.lon,a.lat),q=xy(b.lon,b.lat);make('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:'analysis-road'},base);});
-      mapData.nodes.filter(n=>n.core).forEach(n=>{const p=xy(n.lon,n.lat);make('circle',{cx:p[0],cy:p[1],r:2.2,class:'analysis-node'},base);});
-      const segment=(coords,cls)=>{if(!coords||coords.length<2)return;const p=coords.map(c=>xy(c[0],c[1]));make('polyline',{points:p.map(v=>v.join(',')).join(' '),class:cls},overlay);};
-      if(endpoint.includes('accessibility'))segment(result.route_coordinates,'analysis-route');
-      else if(endpoint.includes('optimization'))(result.selected_coordinates||[]).forEach(a=>segment([[a[0],a[1]],[a[2],a[3]]],'analysis-optimized'));
-      else if(endpoint.includes('conflicts'))(result.conflicts||[]).slice(0,120).forEach(c=>{segment(c.coordinates_a,'analysis-conflict');segment(c.coordinates_b,'analysis-conflict');});
-      else if(endpoint.includes('resilience')){const a=result.failed_edge_coordinates?.[0];if(a)segment([[a[0],a[1]],[a[2],a[3]]],'analysis-failed');}
-      panel.hidden=false;$('#analysisMapCaption').textContent=endpoint.includes('accessibility')?'Shortest path highlighted':endpoint.includes('optimization')?'Selected minimum-cost utility corridors highlighted':endpoint.includes('conflicts')?'Detected conflict candidate corridors highlighted':'Disabled network connection highlighted';
-    }catch(error){console.error('Analysis map preview failed:',error);panel.hidden=true;}
+      if(!window.L)throw new Error('Leaflet did not load. Check your internet connection.');
+      if(!mapData){const response=await fetch('/api/map');if(!response.ok)throw new Error('Geographic data unavailable');mapData=await response.json();}
+      if(analysisMapInstance){analysisMapInstance.remove();analysisMapInstance=null;}
+      analysisMapInstance=L.map(host,{preferCanvas:true,scrollWheelZoom:false}).setView([13.05,80.15],9);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'}).addTo(analysisMapInstance);
+      const nodes=new Map(mapData.nodes.map(n=>[n.id,n])),bounds=[];
+      const line=(coords,style)=>{if(!Array.isArray(coords)||coords.length<2)return;const pts=coords.map(p=>[p[1],p[0]]);pts.forEach(p=>bounds.push(p));L.polyline(pts,style).addTo(analysisMapInstance);};
+      const point=(name,color)=>{const n=nodes.get(name);if(!n)return;L.circleMarker([n.lat,n.lon],{radius:7,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).bindTooltip(esc(name)).addTo(analysisMapInstance);bounds.push([n.lat,n.lon]);};
+      mapData.nodes.filter(n=>n.core).forEach(n=>L.circleMarker([n.lat,n.lon],{radius:2.5,color:'#fff',weight:1,fillColor:'#607d8b',fillOpacity:.7,interactive:false}).addTo(analysisMapInstance));
+      if(endpoint.includes('accessibility')){line(result.route_coordinates,{color:'#e58a2b',weight:6,opacity:.95});point(result.origin,'#147d64');point(result.destination_locality,'#d65b50');}
+      else if(endpoint.includes('optimization'))(result.selected_coordinates||[]).forEach(a=>line([[a[0],a[1]],[a[2],a[3]]],{color:'#168fa9',weight:3.5,opacity:.88}));
+      else if(endpoint.includes('conflicts'))(result.conflicts||[]).slice(0,250).forEach(x=>{line(x.coordinates_a,{color:'#d94f54',weight:4,opacity:.9});line(x.coordinates_b,{color:'#e69a39',weight:4,opacity:.9});});
+      else {const a=result.failed_edge_coordinates?.[0];if(a)line([[a[0],a[1]],[a[2],a[3]]],{color:'#d34450',weight:7,dashArray:'9 7'});point(result.source,'#147d64');point(result.sink,'#d65b50');}
+      if(!bounds.length)mapData.nodes.filter(n=>n.core).forEach(n=>bounds.push([n.lat,n.lon]));
+      if(bounds.length)analysisMapInstance.fitBounds(L.latLngBounds(bounds).pad(.18),{maxZoom:13});
+      panel.hidden=false;
+      $('#analysisMapCaption').textContent=endpoint.includes('accessibility')?'Shortest path shown over OpenStreetMap.':endpoint.includes('optimization')?'Selected utility corridors shown over OpenStreetMap; alignments are simulated.':endpoint.includes('conflicts')?(result.conflict_count===0?'No conflicts detected at this clearance. The map shows the checked study area.':'Detected candidate corridors shown over OpenStreetMap; alignments are simulated.'):'Disabled connection and endpoints shown over OpenStreetMap; capacities are simulated.';
+      setTimeout(()=>analysisMapInstance?.invalidateSize(),120);
+    }catch(error){console.error('Analysis geographic map failed:',error);panel.hidden=false;host.innerHTML='<div class="map-load-message">Geographic map unavailable: '+esc(error.message)+'</div>';}
   }
   function metric(label,value){return '<div class="result-metric"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
-  function list(title,items){if(!items?.length)return '';return '<div class="result-block"><h3>'+esc(title)+'</h3><div class="result-list">'+items.map(x=>'<div class="result-list-item">'+esc(x[0])+'<span>'+esc(x[1])+'</span></div>').join('')+'</div></div>';}
+  function list(title,items,emptyMessage='No matching records were returned.'){return '<div class="result-block"><h3>'+esc(title)+'</h3>'+(items?.length?'<div class="result-list">'+items.map(x=>'<div class="result-list-item">'+esc(x[0])+'<span>'+esc(x[1])+'</span></div>').join('')+'</div>':'<p class="result-empty">'+esc(emptyMessage)+'</p>')+'</div>';}
   function renderResults(d,endpoint){let html='';
-    if(endpoint.includes('accessibility'))html='<div class="result-grid">'+metric('Shortest route',d.shortest.distance+' km')+metric('Estimated time',d.travel_minutes_estimate+' min')+metric('Within 8 km threshold',d.within_threshold?'Yes':'No')+'</div>'+list('Shortest path',d.shortest.path.map((x,i)=>['Stop '+(i+1),x]))+(d.alternative?list('Alternative route',[['Path',d.alternative.path.join(' → ')],['Distance',d.alternative.distance+' km']]):'');
+    if(endpoint.includes('accessibility'))html='<div class="result-grid">'+metric('Shortest route',d.shortest.distance+' km')+metric('Estimated time',d.travel_minutes_estimate+' min')+metric('Within 8 km threshold',d.within_threshold?'Yes':'No')+'</div>'+list('Shortest path',d.shortest.path.map((x,i)=>['Stop '+(i+1),x]))+(d.alternative?list('Alternative route',[['Path',d.alternative.path.join(' → ')],['Distance',d.alternative.distance+' km']]):list('Alternative route',[],'No distinct alternative route was found.'));
     else if(endpoint.includes('optimization'))html='<div class="result-grid">'+metric('Baseline cost',d.baseline_cost_units)+metric('Optimized cost',d.optimized_cost_units)+metric('Cost reduction',d.savings_units)+'</div>'+list('Selected MST connections',d.selected.map(e=>[e.source+' — '+e.target,e.cost+' units']));
-    else if(endpoint.includes('conflicts'))html='<div class="result-grid">'+metric('Candidate segments',d.candidate_segments)+metric('Detected conflicts',d.conflict_count)+metric('Clearance threshold',d.clearance_m+' m')+'</div>'+list('Conflict details',d.conflicts.map(c=>[c.utility_a+' '+c.edge_a+' / '+c.utility_b+' '+c.edge_b,c.type+' · '+c.distance_m+' m']));
-    else html='<div class="result-grid">'+metric('Flow before failure',d.flow_before)+metric('Flow after failure',d.flow_after)+metric('Flow reduction',d.reduction_percent+'%')+'</div>'+list('Failure details',[['Disabled connection',d.failed_edge],['Network components',d.component_count],['Affected sink component',(d.affected_component||[]).join(', ')]]);
-    html+='<div class="result-note">'+esc(d.note||'Results use local demonstration data.')+'</div><div class="result-actions"><a class="button button-secondary" href="/reports">Open report generator →</a></div>';$('#resultContent').innerHTML=html;
+    else if(endpoint.includes('conflicts'))html='<div class="result-grid">'+metric('Candidate segments',d.candidate_segments)+metric('Detected conflicts',d.conflict_count)+metric('Clearance threshold',d.clearance_m+' m')+'</div>'+list('Conflict details',d.conflicts.map(x=>[x.utility_a+' '+x.edge_a+' / '+x.utility_b+' '+x.edge_b,x.type+' · '+x.distance_m+' m']),'No conflicts detected at this clearance. Zero is a valid checked result.');
+    else html='<div class="result-grid">'+metric('Flow before failure',d.flow_before)+metric('Flow after failure',d.flow_after)+metric('Flow reduction',d.reduction_percent+'%')+'</div>'+list('Failure details',[['Disabled connection',d.failed_edge],['Network components',d.component_count],['Affected sink component',(d.affected_component||[]).join(', ')||'None reported']]);
+    html+='<div class="result-note">0 means the analysis ran and found none; an em dash means a value is unavailable. '+esc(d.note||'Results use local demonstration data.')+'</div><div class="result-actions"><a class="button button-secondary" href="/reports">Open report generator →</a></div>';$('#resultContent').innerHTML=html;
   }
 })();
