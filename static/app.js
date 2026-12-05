@@ -60,7 +60,7 @@
   function drawMap(){
     if(!leafletMap||!mapData)return;
     Object.values(leafletLayers).forEach(layer=>layer.clearLayers());
-    const active=new Set($('input[data-layer]:checked').map(x=>x.dataset.layer));
+    const active=new Set($$('input[data-layer]:checked').map(x=>x.dataset.layer));
     drawSuppliedLayers(active);
     if(realGeoData?.available){
       if(active.has('boundary')&&realGeoData.boundary)L.geoJSON(realGeoData.boundary,{style:{color:'#167b74',weight:3,opacity:.95,fillColor:'#45a99b',fillOpacity:.055,dashArray:'7 5'}}).addTo(leafletLayers.boundary);
@@ -127,7 +127,7 @@
     }catch(e){console.error('CMA basemap loading failed:',e);toast('Map could not be loaded: '+e.message);}
   }
   $$('input[data-layer]').forEach(x=>x.addEventListener('change',drawMap));
-  $$('[data-map-action]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.mapAction==='reset'){$('input[data-layer]').forEach(x=>x.checked=['cma','wards','rivers','roads','facilities','labels'].includes(x.dataset.layer));}fitMap();drawMap();}));
+  $$('[data-map-action]').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.mapAction==='reset'){$$('input[data-layer]').forEach(x=>x.checked=['cma','wards','rivers','roads','facilities','labels'].includes(x.dataset.layer));}fitMap();drawMap();}));
   $('#localitySearch')?.addEventListener('change',e=>{
     if(!mapData||!leafletMap)return;
     const n=mapData.nodes.find(x=>x.id.toLowerCase()===e.target.value.trim().toLowerCase());
