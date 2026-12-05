@@ -407,3 +407,7 @@ body.sidebar-collapsed .nav-section .nav-list{padding-left:0}
 @media(max-width:850px){.nav-section>summary{padding:8px 7px}}
 
 @media(min-width:851px){body.sidebar-collapsed .nav-section>summary{display:none}}
+
+.sc-model-canvas-wrap #utilityModel{background:transparent}
+.sc-model-loading{max-width:calc(100% - 24px);white-space:normal;text-align:center}
+.sc-model-import-heading small{color:var(--accent-strong);font-weight:650}
