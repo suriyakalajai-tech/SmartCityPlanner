@@ -28,7 +28,7 @@
     const definitions=[
       ['cma','cma',{color:'#0c756d',weight:3,fillColor:'#54b9a5',fillOpacity:.025,dashArray:'8 5'}],
       ['wards','wards',{color:'#536f87',weight:.75,opacity:.72,fillColor:'#83a9c8',fillOpacity:.035}],
-      ['supplied-roads','roads',feature=>{const h=feature.properties?.highway;const major=['motorway','trunk','primary','secondary'].includes(h);return {color:major?'#d58a36':'#718796',weight:major?2.1:1,opacity:major?.88:.55};}],
+      ['supplied-roads','roads',feature=>{const h=feature.properties?.highway;const major=['motorway','trunk','primary','secondary'].includes(h);return {color:major?'#d58a36':'#718796',weight:major?2.1:1,opacity:major ? 0.88 : 0.55};}],
       ['rivers','rivers',{color:'#168fc4',weight:2.8,opacity:.88}],
       ['lakes','lakes',{color:'#2b9ac5',weight:1,fillColor:'#55b6d5',fillOpacity:.32}],
       ['flood-risk','flood_risk',{color:'#b83c47',weight:1,fillColor:'#e35a62',fillOpacity:.78}],
@@ -42,7 +42,7 @@
     ];
     definitions.forEach(([toggle,dataKey,style])=>{
       if(!active.has(toggle))return;
-      const fc=layers[dataKey],group=leafletLayers[dataKey];if(!fc||!group)return;
+      const fc=layers[dataKey];const groupMap={roads:leafletLayers.roadsOsm,flood_risk:leafletLayers.floodRisk,bus_stops:leafletLayers.busStops,facilities:leafletLayers.facilitiesSupplied,proposed_water:leafletLayers.proposedWater};const group=groupMap[dataKey]||leafletLayers[dataKey];if(!fc||!group)return;
       L.geoJSON(fc,{
         style,
         pointToLayer:(feature,latlng)=>L.circleMarker(latlng,{radius:dataKey==='flood_risk'?5:dataKey==='bus_stops'?3.5:5,color:'#fff',weight:1,fillColor:dataKey==='flood_risk'?'#d94c58':dataKey==='bus_stops'?'#178b70':'#326db2',fillOpacity:.9}),
