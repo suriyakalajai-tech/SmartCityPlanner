@@ -61,11 +61,19 @@ for i,a in enumerate(NODES):
         _pairs[(x,y)]=(NODES[x]["id"],NODES[y]["id"],round(max(.7,dist*1.22),2))
 ROAD_PAIRS=list(_pairs.values())
 
-_anchors=[0,3,6,9,10,16,24,26,30,32,34,35,38,40,42,44,49]
+_facility_localities = [
+    "Thiruvanmiyur","Adyar","Guindy","T Nagar","Anna Nagar","Koyambedu","Ambattur",
+    "Avadi","Madhavaram","Tondiarpet","Thiruvottiyur","Ponneri","Gummidipoondi",
+    "Tiruvallur","Tiruttani","Arakkonam","Sriperumbudur","Poonamallee","Kanchipuram",
+    "Kundrathur","Tambaram","Pallavaram","Guduvancheri","Maraimalai Nagar",
+    "Chengalpattu","Kelambakkam","Mamallapuram","Medavakkam","Sholinganallur",
+    "Urapakkam","Oragadam"
+]
 FACILITIES=[]
-for i,idx in enumerate(_anchors):
-    n=NODES[idx]
-    category=("Hospital","Fire Station","School","Transit Hub","Emergency Centre")[i%5]
+_categories=("Hospital","Fire Station","School","Transit Hub","Emergency Centre","Public Health Centre")
+for i,name in enumerate(_facility_localities):
+    n=next(node for node in NODES if node["id"]==name)
+    category=_categories[i%len(_categories)]
     FACILITIES.append({"id":f"F{i+1}","name":f"{n['id']} {category}","category":category,
       "locality":n["id"],"lat":n["lat"]+.0015,"lon":n["lon"]+.0015})
 
