@@ -49,7 +49,7 @@
       marker.bindPopup('<b>'+esc(n.id)+'</b><br>Approximate locality anchor<br>Planning links are simulated');
       marker.on('click',()=>featureInfo({type:'Locality',name:n.id,latitude:n.lat.toFixed(5),longitude:n.lon.toFixed(5),classification:'Approximate demonstration anchor'}));
       marker.addTo(leafletLayers.localities);
-      if(leafletMap.getZoom()>=10)marker.bindTooltip(esc(n.id),{direction:'top',offset:[0,-5],opacity:.9});
+      if(active.has('labels')&&leafletMap.getZoom()>=10)marker.bindTooltip(esc(n.id),{direction:'top',offset:[0,-5],opacity:.9});
     });
   }
   async function loadMap(){
