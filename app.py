@@ -104,13 +104,20 @@ def optimization_run():
     edges = utility_edges(kind)
     chosen, total = kruskal(list(NODE_BY_ID), edges)
     baseline = sum(float(e['cost']) for e in edges)
+    selected_graph = {n: [] for n in NODE_BY_ID}
+    for edge in chosen:
+        selected_graph[edge['source']].append((edge['target'], edge['cost']))
+        selected_graph[edge['target']].append((edge['source'], edge['cost']))
+    components = connected_components(selected_graph)
     result = {'utility':kind,'baseline_cost_units':round(baseline,2),
         'optimized_cost_units':round(total,2),'savings_units':round(baseline-total,2),
         'baseline_edges':len(edges),'selected_edges':len(chosen),'selected':chosen,
         'selected_coordinates':[[NODE_BY_ID[e['source']]['lon'],NODE_BY_ID[e['source']]['lat'],
                                  NODE_BY_ID[e['target']]['lon'],NODE_BY_ID[e['target']]['lat']] for e in chosen],
-        'connected_nodes':len({x for e in chosen for x in (e['source'],e['target'])}),
-        'note':'Cost units are relative simulated planning weights, not quoted construction prices.'}
+        'connected_nodes':sum(len(group) for group in components),
+        'component_count':len(components),'is_spanning_tree':len(components) == 1 and len(chosen) == len(NODE_BY_ID)-1,
+        'components':components,
+        'note':'Cost units are relative simulated planning weights, not quoted construction prices. If the candidate graph is disconnected, Kruskal returns a minimum spanning forest rather than claiming a full spanning tree.'}
     result['analysis_id'] = save_analysis('Optimization',kind+' network optimization',dict(data),result)
     return jsonify(result)
 
@@ -137,8 +144,12 @@ def conflicts_run():
         for edge in utility_edges(kind):
             a,b = NODE_BY_ID[edge['source']],NODE_BY_ID[edge['target']]
             # Local planar approximation in kilometres for this demonstration geometry.
-            line = LineString([(a['lon']*111.0*math.cos(math.radians(13)),a['lat']*111.0),
-                               (b['lon']*111.0*math.cos(math.radians(13)),b['lat']*111.0)])
+            # Each simulated service is placed in a distinct corridor lane (km offsets).
+            # This avoids the previous false result where all three networks occupied
+            # identical geometry and every shared segment was reported as a conflict.
+            lateral_offset_km = {'Water': -0.004, 'Electricity': 0.004, 'Drainage': 0.008}[kind]
+            line = LineString([(a['lon']*111.0*math.cos(math.radians(13))+lateral_offset_km,a['lat']*111.0),
+                               (b['lon']*111.0*math.cos(math.radians(13))+lateral_offset_km,b['lat']*111.0)])
             segments.append({'kind':kind,'edge':edge,'geometry':line})
     geometries = [s['geometry'] for s in segments]
     index = STRtree(geometries) if geometries else None
@@ -230,6 +241,7 @@ def report_pdf(analysis_id):
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import mm
+    from xml.sax.saxutils import escape
     item = get_analysis(analysis_id)
     if not item:
         abort(404)
@@ -238,9 +250,9 @@ def report_pdf(analysis_id):
     doc = SimpleDocTemplate(buffer,pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,topMargin=18*mm,bottomMargin=18*mm)
     styles = getSampleStyleSheet()
     story = [Paragraph('SMART CITY PLANNING',styles['Title']),
-        Paragraph('Analysis report · '+item['module'],styles['Heading2']),
-        Paragraph(item['title'],styles['Heading1']),
-        Paragraph('Generated '+item['created_at'],styles['Normal']),Spacer(1,8)]
+        Paragraph('Analysis report · '+escape(item['module']),styles['Heading2']),
+        Paragraph(escape(item['title']),styles['Heading1']),
+        Paragraph('Generated '+escape(item['created_at']),styles['Normal']),Spacer(1,8)]
     rows = [['Field','Value']]
     for key,value in inputs.items():
         rows.append([str(key).replace('_',' ').title(),str(value)[:220]])
@@ -252,7 +264,7 @@ def report_pdf(analysis_id):
         if key in ('analysis_id','route_coordinates','selected_coordinates'):
             continue
         text = json.dumps(value,ensure_ascii=False) if isinstance(value,(dict,list)) else str(value)
-        story.append(Paragraph('<b>'+str(key).replace('_',' ').title()+':</b> '+text[:1200],styles['BodyText']))
+        story.append(Paragraph('<b>'+escape(str(key).replace('_',' ').title())+':</b> '+escape(text[:1200]),styles['BodyText']))
         story.append(Spacer(1,4))
     story += [Spacer(1,10),Paragraph('Data and interpretation note',styles['Heading2']),
         Paragraph('This report uses locally bundled demonstration geography and simulated road or utility network attributes. It is an academic planning prototype, not a verified municipal asset inventory or certified engineering assessment.',styles['BodyText'])]
