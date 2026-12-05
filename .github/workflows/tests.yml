@@ -19,6 +19,7 @@ jobs:
       - run: pip install -r requirements.txt pytest
       - run: python -m py_compile app.py algorithms.py database.py simulation_data.py
       - run: node --check static/app.js
+      - run: node --check static/reports.js
       - run: node --input-type=module --check < static/model.js
       - run: node --input-type=module --check < static/vendor/three.module.js
       - run: node --input-type=module --check < static/vendor/three.core.js
