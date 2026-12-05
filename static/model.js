@@ -71,7 +71,8 @@ import * as THREE from './vendor/three.module.js';
   let radius=108,theta=.82,phi=.88,target=new THREE.Vector3(0,0,0);
   function geoToModel(lon,lat){if(!geoTransform)return {x:0,z:0};return {x:(lon-geoTransform.midLon)*111.32*geoTransform.cos*geoTransform.scale,z:-(lat-geoTransform.midLat)*111.32*geoTransform.scale};}
   function cameraUpdate(){
-    phi=Math.max(.18,Math.min(1.42,phi));radius=Math.max(30,Math.min(220,radius));
+    phi=Math.max(.12,Math.min(1.48,phi));radius=Math.max(2.5,Math.min(5000,radius));
+    camera.near=Math.max(.02,radius/5000);camera.far=Math.max(1200,radius*14+extent*8);camera.updateProjectionMatrix();
     camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));
     camera.lookAt(target);
   }
@@ -237,47 +238,99 @@ import * as THREE from './vendor/three.module.js';
   }
   function loadImportedGlb(arrayBuffer,fileName='Chennai GLB'){
     const {json,bin}=parseGlb(arrayBuffer);
+    const rootNode=(json.nodes||[]).find(n=>n.name==='Chennai')||(json.nodes||[]).find(n=>n.extras?.bounds);
+    const meta=rootNode?.extras||{};
+    const bounds=meta.bounds,mapBox=meta.mapBoxInModel;
+    if(!bounds||!mapBox||!geoTransform)throw new Error('The Chennai model is missing its geographic bounds or the planning map has not finished loading.');
     Object.values(importedGroups).forEach(g=>{while(g.children.length){const child=g.children[0];g.remove(child);child.geometry?.dispose?.();if(Array.isArray(child.material))child.material.forEach(x=>x.dispose?.());else child.material?.dispose?.();}});
     const nodes=json.nodes||[],meshes=json.meshes||[];
+    const verticalMetresPerUnit=13336.7;
+    const unitsPerMetre=geoTransform.scale/1000;
+    const projectPoint=(x,y,z)=>{
+      const lon=bounds.west+((x-mapBox.xWest)/(mapBox.xEast-mapBox.xWest))*(bounds.east-bounds.west);
+      const lat=bounds.north-((z-mapBox.zNorth)/(mapBox.zSouth-mapBox.zNorth))*(bounds.north-bounds.south);
+      const p=geoToModel(lon,lat);
+      return [p.x,y*verticalMetresPerUnit*unitsPerMetre,p.z];
+    };
     let meshCount=0,vertexCount=0;
     nodes.forEach(node=>{
       if(node.mesh===undefined)return;
       const meshDef=meshes[node.mesh],name=String(node.name||meshDef?.name||'Imported geometry');
       const layer=importedLayerFor(name),parent=importedGroups[layer];
       (meshDef.primitives||[]).forEach((primitive,pi)=>{
-        if(primitive.mode!==undefined&&primitive.mode!==4) return;
+        if(primitive.mode!==undefined&&primitive.mode!==4)return;
         const posIndex=primitive.attributes?.POSITION;if(posIndex===undefined)return;
-        const positions=glbAccessor(json,bin,posIndex);const geometry=new THREE.BufferGeometry();
+        const source=glbAccessor(json,bin,posIndex),positions=new Float32Array(source.length);
+        let minY=Infinity,maxY=-Infinity;
+        for(let i=0;i<source.length;i+=3){const y=source[i+1];minY=Math.min(minY,y);maxY=Math.max(maxY,y);const p=projectPoint(source[i],y,source[i+2]);positions[i]=p[0];positions[i+1]=p[1];positions[i+2]=p[2];}
+        const geometry=new THREE.BufferGeometry();
         geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
         if(primitive.attributes.NORMAL!==undefined)geometry.setAttribute('normal',new THREE.BufferAttribute(glbAccessor(json,bin,primitive.attributes.NORMAL),3));
         if(primitive.indices!==undefined)geometry.setIndex(new THREE.BufferAttribute(glbAccessor(json,bin,primitive.indices),1));
         else geometry.setDrawRange(0,positions.length/3);
         if(!geometry.attributes.normal)geometry.computeVertexNormals();
-        const materialDef=json.materials?.[primitive.material]||{};
-        const factor=materialDef.pbrMetallicRoughness?.baseColorFactor;
-        const color=factor?new THREE.Color(factor[0],factor[1],factor[2]):new THREE.Color(importedPalette[name]||0x9aaabd);
-        const mat=new THREE.MeshStandardMaterial({color,roughness:materialDef.pbrMetallicRoughness?.roughnessFactor??.78,metalness:materialDef.pbrMetallicRoughness?.metallicFactor??.02,side:THREE.DoubleSide});
-        const object=new THREE.Mesh(geometry,mat);object.castShadow=true;object.receiveShadow=true;object.name=name+(meshDef.primitives.length>1?' · '+(pi+1):'');
-        object.userData={kind:'Imported Chennai model layer',name,layer,classification:'User-supplied GLB geometry',description:'Imported mesh from '+fileName+'. The source file contains named geometry but no verified geographic coordinate reference system or origin metadata. This object is shown in local model coordinates and is not registered to the GIS map.'};
-        parent.add(object);meshCount++;vertexCount+=positions.length/3;
+        if(name==='Terrain'){
+          const low=new THREE.Color(0x7ea68a),mid=new THREE.Color(0xb5c69a),high=new THREE.Color(0xe1d4a9);
+          const colors=new Float32Array(source.length);
+          const range=Math.max(1e-9,maxY-minY);
+          for(let i=0;i<source.length;i+=3){const t=Math.max(0,Math.min(1,(source[i+1]-minY)/range));const c=t<.55?low.clone().lerp(mid,t/.55):mid.clone().lerp(high,(t-.55)/.45);colors[i]=c.r;colors[i+1]=c.g;colors[i+2]=c.b;}
+          geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+        }
+        geometry.computeBoundingSphere();
+        const palette={
+          Terrain:0xffffff,Buildings:0xe4ebf2,Water:0x258fc8,Trails:0xb47a53,Roads:0x526477,
+          Rail:0x283b4e,Airports:0x647b8c,Piers:0xb69b78,'Sports fields':0x6d9f72,
+          'Sports courts':0x627fa9,'Swimming pools':0x36a9d8,'Running tracks':0xd87855,
+          'Power lines':0xe3a12c,Cranes:0xe3a12c,'Tanks and chimneys':0x8799ad,
+          Wetlands:0x4e9986,'Sand and beaches':0xe3c58d,Landfills:0x8c9b91,
+          'Slipways and marinas':0x268bb3,Substations:0xdba13b,'Dog parks and riding arenas':0x78a987
+        };
+        const mat=new THREE.MeshStandardMaterial({color:palette[name]||0x9aaabd,vertexColors:name==='Terrain',roughness:name==='Water'?.42:.88,metalness:name==='Water'?.04:0,side:THREE.DoubleSide});
+        const object=new THREE.Mesh(geometry,mat);object.castShadow=false;object.receiveShadow=false;object.name=name+(meshDef.primitives.length>1?' · '+(pi+1):'');
+        object.userData={kind:'Imported Chennai model layer',name,layer,classification:'TerraPrinter GLB source mesh',sourceAttribution:meta.attribution||'TerraPrinter',geographicBounds:bounds,description:name==='Buildings'?'Building footprint and extrusion geometry from the supplied Chennai 3D model. Building heights are model-derived and are not certified survey or engineering measurements.':name==='Terrain'?'Terrain mesh derived from the elevation sources identified in the GLB metadata. Vertical display exaggeration is controlled in the viewer.':'Imported '+name.toLowerCase()+' geometry from the supplied Chennai 3D model, geographically positioned from the embedded model bounds.'};
+        parent.add(object);meshCount++;vertexCount+=source.length/3;
       });
     });
-    importedRoot.scale.setScalar(650);importedRoot.position.set(0,0,0);importedRoot.updateMatrixWorld(true);
+    importedRoot.position.set(0,0,0);importedRoot.updateMatrixWorld(true);
     importedBounds=new THREE.Box3().setFromObject(importedRoot);
     if(importedBounds.isEmpty())throw new Error('The GLB did not contain any supported triangle meshes.');
-    const center=importedBounds.getCenter(new THREE.Vector3());
-    importedRoot.position.x-=center.x;importedRoot.position.z-=center.z;importedRoot.position.y-=importedBounds.min.y-.06;
-    importedRoot.updateMatrixWorld(true);importedBounds.setFromObject(importedRoot);
-    importedLoaded=true;importedRoot.visible=true;Object.values(groups).forEach(g=>g.visible=false);
+    importedLoaded=true;importedRoot.visible=true;
+    Object.entries(groups).forEach(([key,g])=>{g.visible=key==='context';});
     document.querySelectorAll('[data-import-layer]').forEach(input=>{input.disabled=false;const group=importedGroups[input.dataset.importLayer];if(group)group.visible=input.checked;});
-    const terrainFactor=Number(document.getElementById('terrainExaggeration')?.value||1);importedGroups.terrain.scale.y=terrainFactor;
     const button=document.getElementById('importedSceneButton');if(button)button.disabled=false;
     document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b.dataset.modelView==='imported'));
-    const size=importedBounds.getSize(new THREE.Vector3());target.copy(importedBounds.getCenter(new THREE.Vector3()));radius=Math.max(32,Math.max(size.x,size.z)*1.12);theta=.72;phi=.88;cameraUpdate();
-    const status=document.getElementById('modelDataStatus');if(status)status.textContent='Loaded '+meshCount+' named geometry layer(s), '+vertexCount.toLocaleString()+' vertices from '+fileName+'. Geographic alignment is not available in the source metadata.';
-    const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='IMPORTED SOURCE MODEL · LOCAL COORDINATES';
-    const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Imported '+meshCount+' geometry layers · not geographically aligned';
-    if(selection)selection.innerHTML='<b>'+String(fileName).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><p>Imported source geometry. Named layers are independently switchable. Geographic registration was not supplied, so this scene is not aligned to the project map.</p>';
+    fitImportedModel();
+    const status=document.getElementById('modelDataStatus');
+    if(status)status.textContent='Loaded '+meshCount+' named layers and '+vertexCount.toLocaleString()+' vertices. Geographic placement uses the GLB centre and bounds ('+Number(meta.centre?.lat||0).toFixed(5)+', '+Number(meta.centre?.lon||0).toFixed(5)+'). '+(meta.attribution||'TerraPrinter source attribution')+'.';
+    const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='CHENNAI SOURCE MODEL · GEOREFERENCED';
+    const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Chennai source model loaded · '+meshCount+' layers';
+    const importedHeading=document.getElementById('importedLayersStatus');if(importedHeading)importedHeading.textContent='Loaded · '+meshCount+' source layers';
+    if(selection)selection.innerHTML='<b>'+String(fileName).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><p>Geographically positioned using the centre and bounds embedded in the source GLB. Vertical display exaggeration: '+Number(document.getElementById('terrainExaggeration')?.value||4).toFixed(1)+'×. Source: '+String(meta.madeWith||'TerraPrinter')+'.</p>';
+  }
+  function fitImportedModel(){
+    if(!importedLoaded||!importedBounds)return;
+    importedBounds.setFromObject(importedRoot);
+    const size=importedBounds.getSize(new THREE.Vector3());
+    target.copy(importedBounds.getCenter(new THREE.Vector3()));
+    const span=Math.max(size.x,size.z,size.y*1.4);
+    radius=Math.max(5,span*1.35/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))));
+    theta=.72;phi=.92;cameraUpdate();
+  }
+  async function loadBundledChennaiModel(){
+    const status=document.getElementById('modelLoadStatus');
+    if(status)status.textContent='Loading Chennai source model automatically…';
+    try{
+      const response=await fetch('/static/models/chennai.glb.gz',{cache:'force-cache'});
+      if(!response.ok)throw new Error('The bundled model asset is not on the server yet (HTTP '+response.status+').');
+      if(!('DecompressionStream'in window))throw new Error('This browser cannot decompress the bundled model. Use the Replace model control.');
+      const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
+      const buffer=await new Response(stream).arrayBuffer();
+      loadImportedGlb(buffer,'Chennai source model · bundled');
+    }catch(error){
+      console.warn('Automatic Chennai model load:',error);
+      if(status)status.textContent='Automatic model asset not found yet · use Replace model or add static/models/chennai.glb.gz';
+      const heading=document.getElementById('importedLayersStatus');if(heading)heading.textContent='Model asset not yet bundled';
+    }
   }
   document.getElementById('glbModelFile')?.addEventListener('change',async e=>{
     const file=e.target.files?.[0];if(!file)return;
@@ -296,7 +349,7 @@ import * as THREE from './vendor/three.module.js';
   document.querySelectorAll('[data-model-view]').forEach(button=>button.addEventListener('click',()=>{
     const view=button.dataset.modelView;
     document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b===button));
-    if(view==='imported'&&importedLoaded){importedRoot.visible=true;Object.values(groups).forEach(g=>g.visible=false);document.getElementById('modelSceneStatus').textContent='IMPORTED SOURCE MODEL · LOCAL COORDINATES';return;}
+    if(view==='imported'&&importedLoaded){importedRoot.visible=true;Object.entries(groups).forEach(([key,g])=>{g.visible=key==='context';});fitImportedModel();const status=document.getElementById('modelSceneStatus');if(status)status.textContent='CHENNAI SOURCE MODEL · GEOREFERENCED';return;}
     importedRoot.visible=false;Object.values(groups).forEach(g=>g.visible=true);
     if(view==='surface'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['terrain','roads','buildings','facilities','context'].includes(x.dataset.modelLayer));}
     else if(view==='underground'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['roads','water','electricity','drainage','context'].includes(x.dataset.modelLayer));}
@@ -304,9 +357,9 @@ import * as THREE from './vendor/three.module.js';
     const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='PROJECT SIMULATION · APPROXIMATE GEOMETRY';
     setLayerState();
   }));
-  document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{const factor=Number(e.target.value);if(terrainGeometry&&terrainBaseHeights){const p=terrainGeometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();}importedGroups.terrain.scale.y=factor;const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
+  document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{const factor=Number(e.target.value);if(terrainGeometry&&terrainBaseHeights){const p=terrainGeometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();}if(importedLoaded){importedRoot.scale.y=factor;fitImportedModel();}const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
   document.getElementById('resetModel')?.addEventListener('click',()=>{
-    theta=.82;phi=.88;if(importedLoaded&&importedRoot.visible&&importedBounds){target.copy(importedBounds.getCenter(new THREE.Vector3()));const size=importedBounds.getSize(new THREE.Vector3());radius=Math.max(32,Math.max(size.x,size.z)*1.12);}else{radius=Math.max(72,extent*1.65);target.set(0,0,0);}cameraUpdate();
+    theta=.82;phi=.88;if(importedLoaded&&importedRoot.visible){fitImportedModel();}else{radius=Math.max(72,extent*1.65);target.set(0,0,0);cameraUpdate();}
   });
 
   let pointer=null,moved=false;
@@ -341,7 +394,7 @@ import * as THREE from './vendor/three.module.js';
       const data=await response.json();
       if(!Array.isArray(data.nodes)||!Array.isArray(data.roads))throw new Error('Planning data is incomplete.');
       buildCity(data);
-      const initialStatus=document.getElementById('modelLoadStatus');if(initialStatus)initialStatus.textContent='Project simulation ready · choose Load Chennai GLB to open your supplied model';
+      const initialStatus=document.getElementById('modelLoadStatus');if(initialStatus)initialStatus.textContent='Project simulation ready · loading Chennai source model';
       try{const geoResponse=await fetch('/api/demo-layers');if(geoResponse.ok){const geo=await geoResponse.json();addSuppliedBuildings(geo.layers?.buildings);}}catch(e){console.warn('Supplied building footprints unavailable',e);}
       try{const selected=JSON.parse(localStorage.getItem('smartcity-selected-feature')||'null');const key=selected?.locality||selected?.name;const p=nodePositions.get(key);if(p){target.set(p.x,0,p.z);radius=Math.max(18,extent*.42);cameraUpdate();if(selection)selection.innerHTML='<b>'+String(selected.name||key).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))+'</b><p>Map selection synchronised. Coordinates and attributes remain subject to the selected feature classification.</p>';}}catch(e){}
       const status=document.getElementById('modelDataStatus');
