@@ -1,4 +1,4 @@
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Point
 
 from spatial_analysis import detect_line_conflicts
 
@@ -43,3 +43,14 @@ def test_ignores_segments_outside_clearance_and_same_utility():
         segment("Electricity", [(0, 5), (10, 5)], "E1"),
     ], 1.5)
     assert result == []
+
+
+def test_result_indices_refer_to_original_segments_when_invalid_geometry_is_skipped():
+    result = detect_line_conflicts([
+        {"kind": "Ignore", "edge": {"id": "P0"}, "geometry": Point(1, 1)},
+        segment("Water", [(0, 0), (10, 0)], "W1"),
+        segment("Electricity", [(0, 1), (10, 1)], "E1"),
+    ], 1.5)
+    assert len(result) == 1
+    assert result[0]["index_a"] == 1
+    assert result[0]["index_b"] == 2
