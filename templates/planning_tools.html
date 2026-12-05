@@ -1,0 +1,56 @@
+{% extends 'layout.html' %}
+{% block title %}Planning tools · Smart City Planner{% endblock %}
+{% block breadcrumb %}Integrated planning tools{% endblock %}
+{% block content %}
+<section class="sc-hero sc-advanced-hero">
+  <div class="sc-hero-copy"><div class="sc-kicker">CITY INTELLIGENCE / ADVANCED SPATIAL TOOLS</div><h1>Analyse the city.<br><em>Test what changes.</em></h1><p>Run proximity queries, identify service gaps, screen historical flood exposure and save planning scenarios using the supplied local project datasets.</p></div>
+  <div class="sc-hero-actions"><a class="button button-secondary" href="{{ url_for('workspace') }}#geographic-explorer">← Geographic explorer</a><a class="button button-primary" href="{{ url_for('model_page') }}">Open 3D studio →</a></div>
+</section>
+<section class="advanced-kpis">
+  <article class="panel"><small>SPATIAL QUERY</small><b>Radius search</b><span>Supplied feature layers</span></article>
+  <article class="panel"><small>SERVICE EQUITY</small><b>Facility coverage</b><span>Locality proximity screening</span></article>
+  <article class="panel"><small>ENVIRONMENT</small><b>Flood exposure</b><span>Historical record screening</span></article>
+  <article class="panel"><small>WORKSPACE</small><b>Scenario manager</b><span>Save and revisit configurations</span></article>
+</section>
+<div class="advanced-grid">
+  <section class="panel advanced-card">
+    <div class="sc-eyebrow">01 / SPATIAL QUERY</div><h2>Find features around a location</h2><p>Search supplied GIS features and illustrative facilities within a straight-line radius.</p>
+    <div class="advanced-form-grid">
+      <label>Locality<select id="queryLocality">{% for n in localities %}<option value="{{ n.id }}" data-lat="{{ n.lat }}" data-lon="{{ n.lon }}">{{ n.id }}</option>{% endfor %}</select></label>
+      <label>Radius<select id="queryRadius"><option value="1">1 km</option><option value="2" selected>2 km</option><option value="5">5 km</option><option value="10">10 km</option><option value="25">25 km</option></select></label>
+    </div>
+    <button class="button button-primary" id="runSpatialQuery">Run spatial query</button><div class="advanced-result" id="spatialResults" aria-live="polite">Choose a locality and run the query.</div>
+  </section>
+  <section class="panel advanced-card">
+    <div class="sc-eyebrow">02 / URBAN SERVICE COVERAGE</div><h2>Identify underserved localities</h2><p>Compare approximate locality anchors with the nearest illustrative facility using a straight-line threshold.</p>
+    <div class="advanced-form-grid">
+      <label>Facility category<select id="coverageCategory"><option>All</option>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></label>
+      <label>Coverage threshold<select id="coverageThreshold"><option value="2">2 km</option><option value="5" selected>5 km</option><option value="8">8 km</option><option value="10">10 km</option><option value="15">15 km</option></select></label>
+    </div>
+    <button class="button button-primary" id="runCoverage">Calculate coverage</button><div class="advanced-result" id="coverageResults" aria-live="polite">Select a category and threshold.</div>
+  </section>
+  <section class="panel advanced-card">
+    <div class="sc-eyebrow">03 / HISTORICAL FLOOD EXPOSURE</div><h2>Screen nearby built assets</h2><p>Check supplied building and facility samples against historical flood-risk point records.</p>
+    <label>Proximity threshold<select id="floodBuffer"><option value="0.25">250 m</option><option value="0.5" selected>500 m</option><option value="1">1 km</option><option value="2">2 km</option></select></label>
+    <button class="button button-primary" id="runFlood">Run exposure screening</button><div class="advanced-result" id="floodResults" aria-live="polite">Historical exposure only; no live prediction.</div>
+  </section>
+  <section class="panel advanced-card">
+    <div class="sc-eyebrow">04 / SCENARIO MANAGER</div><h2>Save a planning configuration</h2><p>Store a selected feature, assumptions and notes as a named scenario in the application database.</p>
+    <label>Scenario name<input id="scenarioName" maxlength="100" placeholder="e.g. Tambaram service access review"></label>
+    <label>Planning notes<textarea id="scenarioNotes" rows="3" placeholder="Describe the planning question or assumptions…"></textarea></label>
+    <button class="button button-primary" id="saveScenario">Save scenario</button><div class="advanced-result" id="scenarioStatus" aria-live="polite"></div>
+    <div class="scenario-list" id="scenarioList">Loading saved scenarios…</div>
+  </section>
+</div>
+<section class="panel advanced-method">
+  <div><span class="sc-eyebrow">METHOD & LIMITATIONS</span><h2>Interpret results responsibly</h2></div>
+  <ul>
+    <li>Spatial query measures distance to a feature point or representative point for lines/polygons; it is not an exact nearest-edge GIS query.</li>
+    <li>Facility coverage uses straight-line distance, not road travel time, population demand or verified service capacity.</li>
+    <li>Flood exposure compares sampled assets with historical flood-risk points; it does not predict inundation, depth or future risk.</li>
+    <li>Saved scenarios use the current SQLite database. The free Render service is configured with temporary storage, so saved records may reset after instance replacement or redeploy.</li>
+    <li>Approximate, sampled and simulated attributes remain labelled as such throughout the application.</li>
+  </ul>
+</section>
+{% endblock %}
+{% block head %}<script defer src="{{ url_for('static', filename='planning_tools.js') }}"></script>{% endblock %}
