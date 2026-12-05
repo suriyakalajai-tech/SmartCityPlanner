@@ -22,13 +22,21 @@ _LOCALITIES = [
 ("Valasaravakkam",13.0400,80.1730),("Ramapuram",13.0250,80.1850),("Madipakkam",12.9620,80.1980),
 ("Nanganallur",12.9810,80.1900),("Keelkattalai",12.9540,80.1850),("Urapakkam",12.8680,80.0800)
 ]
-NODES = [{"id":n,"lat":lat,"lon":lon} for n,lat,lon in _LOCALITIES]
+NODES = [{"id":n,"lat":lat,"lon":lon,"core":True} for n,lat,lon in _LOCALITIES]
 
 def _km(a,b):
-    y1,y2=math.radians(a[1]),math.radians(b[1])
-    dx=(b[2]-a[2])*111*math.cos((y1+y2)/2)
-    dy=(b[1]-a[1])*111
+    y1,y2=math.radians(a["lat"]),math.radians(b["lat"])
+    dx=(b["lon"]-a["lon"])*111*math.cos((y1+y2)/2)
+    dy=(b["lat"]-a["lat"])*111
     return math.hypot(dx,dy)
+
+# Add two reproducible planning cells around every named locality. These are synthetic study zones, not official wards.
+_base_nodes=list(NODES)
+for i,base in enumerate(_base_nodes):
+    for sector in (1,2):
+        lat_offset=((i*7+sector*3)%9-4)*0.0011
+        lon_offset=((i*5+sector*4)%11-5)*0.0012
+        NODES.append({"id":f"{base['id']} Sector {sector}","lat":base["lat"]+lat_offset,"lon":base["lon"]+lon_offset,"core":False})
 
 # Three nearest neighbours per locality, deduplicated into a connected candidate graph.
 _pairs={}
