@@ -180,7 +180,7 @@ def facility_coverage():
     for node in NODES:
         if not node.get("core"):
             continue
-        distances = sorted((_haversine(node["lat"], node["lon"], f["lat"], f["lon"]), f) for f in available)
+        distances = sorted(((_haversine(node["lat"], node["lon"], f["lat"], f["lon"]), f) for f in available), key=lambda item: item[0])
         distance, nearest = distances[0]
         rows.append({"locality": node["id"], "lat": node["lat"], "lon": node["lon"],
                      "nearest_facility": nearest["name"], "distance_km": round(distance, 2),
@@ -219,7 +219,7 @@ def flood_exposure():
             record = _feature_record(layer_name, feature, i)
             if not record:
                 continue
-            nearest = min((_haversine(record["lat"], record["lon"], p["lat"], p["lon"]), p) for p in flood_points)
+            nearest = min(((_haversine(record["lat"], record["lon"], p["lat"], p["lon"]), p) for p in flood_points), key=lambda item: item[0])
             if nearest[0] <= threshold:
                 exposed.append({"feature": record["name"], "layer": layer_name,
                     "distance_km": round(nearest[0], 3), "nearest_record": nearest[1]["name"],
