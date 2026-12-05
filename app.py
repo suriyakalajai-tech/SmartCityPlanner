@@ -296,9 +296,14 @@ def map_api():
 
 @app.get('/api/summary')
 def summary_api():
-    return jsonify({'localities':len(NODES),'road_links':len(ROAD_PAIRS),'facilities':len(FACILITIES),
-        'utility_segments':sum(len(utility_edges(k)) for k in UTILITY_COSTS), 'dataset_nodes':len(NODES), 'dataset_facilities':len(FACILITIES), 'simulation_edges':len(ROAD_PAIRS),'analyses':len(get_analyses(10000)),
-        'data_mode':'Expanded offline Chennai simulation dataset'})
+    named_localities = sum(1 for node in NODES if node.get('core'))
+    return jsonify({'localities':named_localities,'planning_cells':len(NODES)-named_localities,
+        'road_links':len(ROAD_PAIRS),'facilities':len(FACILITIES),
+        'utility_segments':sum(len(utility_edges(k)) for k in UTILITY_COSTS),
+        'dataset_nodes':len(NODES),'dataset_facilities':len(FACILITIES),
+        'simulation_edges':len(ROAD_PAIRS),'analyses':len(get_analyses(10000)),
+        'cma_area_sq_km':5904,
+        'data_mode':'Expanded offline Chennai Metropolitan Area demonstration dataset'})
 
 
 @app.get('/healthz')
