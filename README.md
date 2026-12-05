@@ -39,7 +39,7 @@ All calculations use project assumptions. Results are demonstrations, not operat
 
 ## Supplied GIS showcase bundle
 
-The map explorer includes a compact, locally bundled subset derived from the eight user-supplied ZIP archives. It contains 40 generalized sample GCC ward polygons, an approximate expanded-CMA outline, sampled OSM roads, rivers, lakes, historical flood-risk points, metro lines, bus stops, healthcare points, selected stormwater and power-line features, proposed-water scenarios, and a small building-footprint sample.
+The map explorer includes a compact, locally bundled subset derived from the eight user-supplied ZIP archives. It contains 60 generalized sample GCC ward polygons, an approximate expanded-CMA outline, sampled OSM roads, rivers, lakes, historical flood-risk points, metro lines, bus stops, healthcare points, selected stormwater and power-line features, proposed-water scenarios, and a small building-footprint sample.
 
 - The map-ready bundle is served locally by `/api/demo-layers`; the demo does not need to download these overlays from an external GIS API.
 - The source archives are retained as the provenance reference; the website bundle is deliberately simplified and sampled for fast loading on a free web service.
