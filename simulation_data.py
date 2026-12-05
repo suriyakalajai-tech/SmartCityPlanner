@@ -59,6 +59,31 @@ for i,a in enumerate(NODES):
     for dist,j,b in nearest:
         x,y=sorted((i,j))
         _pairs[(x,y)]=(NODES[x]["id"],NODES[y]["id"],round(max(.7,dist*1.22),2))
+# Guarantee a connected metropolitan backbone: add a minimum spanning tree
+# between all named locality anchors, then connect each generated planning cell
+# directly to its parent locality. The remaining nearest-neighbour links provide
+# alternate candidate corridors for routing, optimization and failure simulation.
+_parent=list(range(len(_base_nodes)))
+def _find(i):
+    while _parent[i] != i:
+        _parent[i] = _parent[_parent[i]]
+        i = _parent[i]
+    return i
+_core_candidates=sorted((_km(a,b),i,j) for i,a in enumerate(_base_nodes)
+                        for j,b in enumerate(_base_nodes[i+1:],i+1))
+for distance,i,j in _core_candidates:
+    ri,rj=_find(i),_find(j)
+    if ri != rj:
+        _parent[ri]=rj
+        x,y=sorted((i,j))
+        _pairs[(x,y)]=(_base_nodes[x]["id"],_base_nodes[y]["id"],round(max(.7,distance*1.22),2))
+# Explicit parent spokes guarantee that no synthetic planning cell is isolated.
+for i,base in enumerate(_base_nodes):
+    for sector in (1,2):
+        child_id=f"{base['id']} Sector {sector}"
+        child_index=next(j for j,node in enumerate(NODES) if node["id"]==child_id)
+        x,y=sorted((i,child_index))
+        _pairs[(x,y)]=(NODES[x]["id"],NODES[y]["id"],round(max(.7,_km(NODES[x],NODES[y])*1.22),2))
 ROAD_PAIRS=list(_pairs.values())
 
 _facility_localities = [
