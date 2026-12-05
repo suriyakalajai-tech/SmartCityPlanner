@@ -114,3 +114,30 @@ def test_conflict_validation_rejects_incomplete_or_invalid_inputs(client):
     assert client.post("/api/conflicts", json={
         "clearance": 1.5, "utilities": ["Water", "Gas"]
     }).status_code == 400
+
+
+def test_every_module_result_can_be_saved_listed_and_exported(client):
+    edge_id = "U" + str(max(1, len(ROAD_PAIRS) // 2))
+    requests = [
+        ("/api/accessibility", {"origin": "Adyar", "facility": FACILITIES[0]["id"]}),
+        ("/api/optimization", {"utility": "Water"}),
+        ("/api/conflicts", {"clearance": 1.5, "utilities": ["Water", "Drainage"]}),
+        ("/api/resilience", {"utility": "Electricity", "source": "Thiruvottiyur",
+                             "sink": "Mamallapuram", "failed_edge": edge_id}),
+    ]
+    ids = []
+    for endpoint, body in requests:
+        response = client.post(endpoint, json=body)
+        assert response.status_code == 200, (endpoint, response.get_json())
+        analysis_id = response.get_json()["analysis_id"]
+        ids.append(analysis_id)
+        pdf = client.post(f"/reports/pdf/{analysis_id}")
+        assert pdf.status_code == 200
+        assert pdf.mimetype == "application/pdf"
+        assert pdf.data.startswith(b"%PDF")
+    history = client.get("/reports")
+    assert history.status_code == 200
+    csv = client.get("/reports/csv")
+    assert csv.status_code == 200
+    assert csv.mimetype == "text/csv"
+    assert all(str(record_id).encode() in csv.data for record_id in ids)
