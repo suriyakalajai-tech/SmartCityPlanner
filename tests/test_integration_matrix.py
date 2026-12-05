@@ -141,3 +141,18 @@ def test_every_module_result_can_be_saved_listed_and_exported(client):
     assert csv.status_code == 200
     assert csv.mimetype == "text/csv"
     assert all(str(record_id).encode() in csv.data for record_id in ids)
+
+
+def test_all_analysis_pages_render_without_server_errors(client):
+    for route in ("/accessibility", "/optimization", "/conflicts", "/resilience"):
+        response = client.get(route)
+        assert response.status_code == 200, route
+        assert b"Analysis parameters" in response.data
+        assert b"analysisForm" in response.data
+
+
+def test_resilience_page_contains_valid_connection_choices(client):
+    response = client.get("/resilience")
+    assert response.status_code == 200
+    assert b'name="failed_edge"' in response.data
+    assert b'value="U1"' in response.data
