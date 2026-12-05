@@ -1,0 +1,54 @@
+"""Deterministic, offline Chennai demonstration geography and network inventory.
+Coordinates are approximate planning anchors, not surveyed municipal assets.
+"""
+import math
+
+_LOCALITIES = [
+("Thiruvanmiyur",12.9825,80.2590),("Adyar",13.0012,80.2565),("Besant Nagar",13.0003,80.2660),
+("Mylapore",13.0368,80.2676),("Triplicane",13.0588,80.2750),("Royapettah",13.0520,80.2630),
+("T Nagar",13.0418,80.2341),("Nungambakkam",13.0569,80.2425),("Kodambakkam",13.0525,80.2250),
+("Guindy",13.0067,80.2206),("Velachery",12.9750,80.2210),("Perungudi",12.9600,80.2430),
+("Thoraipakkam",12.9415,80.2360),("Sholinganallur",12.9010,80.2270),("Pallikaranai",12.9380,80.2150),
+("Medavakkam",12.9170,80.1920),("Tambaram",12.9249,80.1000),("Chromepet",12.9516,80.1400),
+("Pallavaram",12.9675,80.1491),("St Thomas Mount",13.0030,80.1960),("Alandur",13.0027,80.2010),
+("Saidapet",13.0210,80.2230),("West Mambalam",13.0380,80.2240),("Ashok Nagar",13.0350,80.2110),
+("Anna Nagar",13.0850,80.2101),("Kilpauk",13.0827,80.2380),("Egmore",13.0732,80.2609),
+("Chetpet",13.0710,80.2410),("Aminjikarai",13.0690,80.2250),("Arumbakkam",13.0730,80.2150),
+("Koyambedu",13.0694,80.1948),("Mogappair",13.0830,80.1760),("Ambattur",13.1143,80.1548),
+("Avadi",13.1147,80.1010),("Purasawalkam",13.0870,80.2580),("Perambur",13.1160,80.2330),
+("Kolathur",13.1240,80.2120),("Madhavaram",13.1480,80.2310),("Tondiarpet",13.1270,80.2900),
+("Washermanpet",13.1130,80.2870),("Royapuram",13.1080,80.2950),("George Town",13.0920,80.2890),
+("Thiruvottiyur",13.1600,80.3010),("Manali",13.1660,80.2670),("Porur",13.0350,80.1580),
+("Valasaravakkam",13.0400,80.1730),("Ramapuram",13.0250,80.1850),("Madipakkam",12.9620,80.1980),
+("Nanganallur",12.9810,80.1900),("Keelkattalai",12.9540,80.1850),("Urapakkam",12.8680,80.0800)
+]
+NODES = [{"id":n,"lat":lat,"lon":lon} for n,lat,lon in _LOCALITIES]
+
+def _km(a,b):
+    y1,y2=math.radians(a[1]),math.radians(b[1])
+    dx=(b[2]-a[2])*111*math.cos((y1+y2)/2)
+    dy=(b[1]-a[1])*111
+    return math.hypot(dx,dy)
+
+# Three nearest neighbours per locality, deduplicated into a connected candidate graph.
+_pairs={}
+for i,a in enumerate(NODES):
+    nearest=sorted((( _km(a,b),j,b) for j,b in enumerate(NODES) if i!=j),key=lambda x:x[0])[:3]
+    for dist,j,b in nearest:
+        x,y=sorted((i,j))
+        _pairs[(x,y)]=(NODES[x]["id"],NODES[y]["id"],round(max(.7,dist*1.22),2))
+ROAD_PAIRS=list(_pairs.values())
+
+_anchors=[0,3,6,9,10,16,24,26,30,32,34,35,38,40,42,44,49]
+FACILITIES=[]
+for i,idx in enumerate(_anchors):
+    n=NODES[idx]
+    category=("Hospital","Fire Station","School","Transit Hub","Emergency Centre")[i%5]
+    FACILITIES.append({"id":f"F{i+1}","name":f"{n['id']} {category}","category":category,
+      "locality":n["id"],"lat":n["lat"]+.0015,"lon":n["lon"]+.0015})
+
+UTILITY_CAPACITY={"Water":80,"Electricity":65,"Drainage":55}
+UTILITY_DEPTH={"Water":2.2,"Electricity":1.1,"Drainage":2.8}
+UTILITY_COSTS={}
+for k,kind in enumerate(("Water","Electricity","Drainage")):
+    UTILITY_COSTS[kind]=[round(edge[2]*(1+(k*.13)+((i*7)%11)*.025),2) for i,edge in enumerate(ROAD_PAIRS)]
