@@ -13,6 +13,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - run: pip install -r requirements.txt pytest
       - run: python -m py_compile app.py algorithms.py database.py simulation_data.py
+      - run: node --check static/app.js
+      - run: node --input-type=module --check < static/model.js
+      - run: node --input-type=module --check < static/vendor/three.module.js
+      - run: node --input-type=module --check < static/vendor/three.core.js
       - run: python -m pytest -q
