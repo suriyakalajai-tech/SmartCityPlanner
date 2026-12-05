@@ -169,8 +169,16 @@ def conflicts_run():
             if key in seen:
                 continue
             seen.add(key)
-            distance = segment['geometry'].distance(other['geometry'])
-            intersects = segment['geometry'].intersects(other['geometry'])
+            geometry_a, geometry_b = segment['geometry'], other['geometry']
+            # Reject degenerate or invalid candidate segments before GEOS measurements.
+            if (geometry_a.is_empty or geometry_b.is_empty or
+                not geometry_a.is_valid or not geometry_b.is_valid or
+                geometry_a.length <= 1e-9 or geometry_b.length <= 1e-9):
+                continue
+            distance = geometry_a.distance(geometry_b)
+            if not math.isfinite(distance):
+                continue
+            intersects = geometry_a.intersects(geometry_b)
             if intersects or distance < clearance_km:
                 distance_m = distance * 1000.0
                 conflicts.append({'utility_a':segment['kind'],'edge_a':segment['edge']['id'],
