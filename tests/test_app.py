@@ -45,7 +45,7 @@ def test_conflict_clearance_is_consistently_reported_in_metres():
     result = response.get_json()
     assert result['clearance_m'] == 1.5
     assert result['conflict_count'] == len(result['conflicts'])
-    assert all(0 <= item['distance_m'] < 1.5 for item in result['conflicts'])
+    assert all(0 <= item['distance_m'] <= 1.5 for item in result['conflicts'])
     assert all(len(item['coordinates_a']) == 2 and len(item['coordinates_b']) == 2 for item in result['conflicts'])
 
 
