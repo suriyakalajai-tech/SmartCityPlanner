@@ -1,51 +1,131 @@
 {% extends 'layout.html' %}
-{% block title %}Overview · Urban Systems{% endblock %}
-{% block breadcrumb %}City overview{% endblock %}
+{% block title %}City intelligence · SmartCityPlanner{% endblock %}
+{% block breadcrumb %}City intelligence{% endblock %}
 {% block content %}
-<section class="overview-hero">
-  <div><div class="eyebrow">CITY INTELLIGENCE / CHENNAI METROPOLITAN AREA</div><h1>Planning overview</h1><p>Explore the metropolitan demonstration network, run infrastructure analyses and review their results in one workspace.</p></div>
-  <div class="hero-actions"><a class="button button-secondary" href="{{ url_for('reports_page') }}">View insights</a><a class="button button-primary" href="{{ url_for('accessibility_page') }}">Start analysis <span>↗</span></a></div>
+<section class="sc-hero">
+  <div class="sc-hero-copy">
+    <div class="sc-kicker"><span class="sc-kicker-dot"></span> CHENNAI METROPOLITAN AREA <span class="sc-kicker-sep">/</span> SPATIAL INTELLIGENCE</div>
+    <h1>See the city.<br><em>Plan what changes.</em></h1>
+    <p>Explore supplied geographic data, test infrastructure scenarios and understand how urban networks connect — all in one planning workspace.</p>
+  </div>
+  <div class="sc-hero-actions">
+    <a class="button button-secondary" href="{{ url_for('reports_page') }}">Reports & insights <span>↗</span></a>
+    <a class="button button-primary" href="{{ url_for('accessibility_page') }}">Open analysis studio <span>→</span></a>
+  </div>
 </section>
-<section class="metric-grid" aria-label="Dataset summary">
-  <article class="metric-card"><span class="metric-label">NAMED LOCALITIES</span><b id="statLocalities">—</b><small>Approximate geographic anchors</small></article>
-  <article class="metric-card"><span class="metric-label">PLANNING CELLS</span><b id="statPlanningCells">—</b><small>Generated demonstration cells</small></article>
-  <article class="metric-card"><span class="metric-label">CANDIDATE ROAD LINKS</span><b id="statRoads">—</b><small>Simulated network connections</small></article>
-  <article class="metric-card"><span class="metric-label">FACILITIES</span><b id="statFacilities">—</b><small>Illustrative service locations</small></article>
-  <article class="metric-card"><span class="metric-label">UTILITY SEGMENTS</span><b id="statUtilities">—</b><small>Water, electricity and drainage</small></article>
+
+<section class="sc-metrics" aria-label="Demonstration dataset summary">
+  <article class="sc-metric"><span class="sc-metric-icon">⌖</span><div><small>LOCALITY ANCHORS</small><b id="statLocalities">—</b><span>Approximate places</span></div></article>
+  <article class="sc-metric"><span class="sc-metric-icon">▦</span><div><small>PLANNING CELLS</small><b id="statPlanningCells">—</b><span>Generated study zones</span></div></article>
+  <article class="sc-metric"><span class="sc-metric-icon">⌁</span><div><small>ROAD LINKS</small><b id="statRoads">—</b><span>Candidate network</span></div></article>
+  <article class="sc-metric"><span class="sc-metric-icon">＋</span><div><small>FACILITIES</small><b id="statFacilities">—</b><span>Illustrative locations</span></div></article>
+  <article class="sc-metric"><span class="sc-metric-icon">⇄</span><div><small>UTILITY SEGMENTS</small><b id="statUtilities">—</b><span>Simulated networks</span></div></article>
 </section>
-<div class="explorer-heading" id="geographic-explorer"><div><div class="eyebrow">SPATIAL WORKSPACE</div><h2>Geographic explorer</h2><p>Supplied local GIS layers alongside clearly labelled planning simulations.</p></div><span class="data-provenance"><i></i> BASEMAP + LOCAL SIMULATION</span></div>
-<div class="workspace-grid">
-  <section class="map-panel panel">
-    <div class="panel-toolbar"><div><b>Chennai metropolitan map</b><small>Search, zoom and select a geographic feature</small></div><div class="map-toolbar-actions"><input id="localitySearch" class="map-search" list="localityOptions" placeholder="Search locality…" aria-label="Search locality"><datalist id="localityOptions">{% for n in node_names %}<option value="{{ n }}">{% endfor %}</datalist><button class="tool-button active" data-map-action="fit">Fit area</button><button class="tool-button" data-map-action="reset">Reset layers</button></div></div>
-    <div class="map-wrap"><div id="cityLeafletMap" role="application" aria-label="Interactive OpenStreetMap of Chennai Metropolitan Area"></div><div class="map-legend"><span><i class="legend-road"></i>Candidate roads</span><span><i class="legend-water"></i>Water</span><span><i class="legend-power"></i>Electricity</span><span><i class="legend-drain"></i>Drainage</span><span><i class="legend-facility"></i>Facilities</span></div><div class="map-attribution">Basemap © OpenStreetMap contributors · Supplied GIS extracts and simulated planning overlays are identified separately</div></div>
-    <div class="layer-bar"><b>Supplied GIS layers</b>
-      <label><input type="checkbox" data-layer="cma" checked> Approx. CMA boundary</label>
-      <label><input type="checkbox" data-layer="wards" checked> Sample GCC wards (60)</label>
-      <label><input type="checkbox" data-layer="supplied-roads"> OSM road sample</label>
-      <label><input type="checkbox" data-layer="rivers"> Rivers</label>
-      <label><input type="checkbox" data-layer="lakes"> Lakes / waterbodies</label>
-      <label><input type="checkbox" data-layer="flood-risk"> Historical flood-risk spots</label>
-      <label><input type="checkbox" data-layer="metro"> Metro corridors</label>
-      <label><input type="checkbox" data-layer="bus-stops"> Bus stops</label>
-      <label><input type="checkbox" data-layer="public-facilities"> Healthcare facilities</label>
-      <label><input type="checkbox" data-layer="stormwater-mapped"> Mapped stormwater</label>
-      <label><input type="checkbox" data-layer="power-lines"> Mapped power lines</label>
-      <label><input type="checkbox" data-layer="buildings"> Sample buildings</label>
-      <label><input type="checkbox" data-layer="proposed-water"> Proposed water (simulation)</label>
-      <label><input type="checkbox" data-layer="roads"> Simulated planning links</label>
-      <label><input type="checkbox" data-layer="facilities" checked> Demo facilities</label>
-      <label><input type="checkbox" data-layer="water"> Simulated water</label>
-      <label><input type="checkbox" data-layer="electricity"> Simulated electricity</label>
-      <label><input type="checkbox" data-layer="drainage"> Simulated drainage</label>
-      <label><input type="checkbox" data-layer="labels" checked> Locality labels</label>
-      <small id="datasetStatus" class="dataset-status">Loading supplied GIS dataset summary…</small>
+
+<div class="sc-section-heading" id="geographic-explorer">
+  <div><div class="sc-eyebrow">01 / GEOGRAPHIC WORKSPACE</div><h2>Explore the metropolitan area</h2><p>Pan, zoom, search localities and switch individual GIS and planning layers</p></div>
+  <span class="sc-data-state"><i></i><span class="data-provenance">LOCAL DATA + BASEMAP</span></span>
+</div>
+
+<div class="sc-explorer-grid">
+  <section class="sc-map-card panel">
+    <div class="sc-map-toolbar">
+      <div class="sc-map-title"><span class="sc-map-title-mark">◎</span><div><b>Chennai · Geographic explorer</b><small>Interactive map · Feature selection · Layer analysis</small></div></div>
+      <div class="sc-map-tools">
+        <label class="sc-search"><span>⌕</span><input id="localitySearch" list="localityOptions" placeholder="Find a locality…" aria-label="Search locality"><datalist id="localityOptions">{% for n in node_names %}<option value="{{ n }}">{% endfor %}</datalist></label>
+        <button class="tool-button active" data-map-action="fit" type="button">Fit area</button>
+        <button class="tool-button" data-map-action="reset" type="button">Reset</button>
+      </div>
+    </div>
+    <div class="sc-map-stage">
+      <div id="cityLeafletMap" role="application" aria-label="Interactive map of Chennai Metropolitan Area"></div>
+      <div class="sc-map-legend">
+        <span><i class="legend-road"></i>Road links</span><span><i class="legend-water"></i>Water</span><span><i class="legend-power"></i>Electricity</span><span><i class="legend-drain"></i>Drainage</span><span><i class="legend-facility"></i>Facilities</span>
+      </div>
+      <div class="sc-map-source">Basemap © OpenStreetMap contributors · GIS overlays are bundled locally</div>
+      <div class="sc-map-coordinates">CMA STUDY AREA <span>·</span> WGS84</div>
+    </div>
+    <div class="sc-layer-drawer">
+      <div class="sc-layer-heading"><div><span class="sc-eyebrow">MAP CONTENTS</span><b>Visible layers</b></div><small>Toggle to explore</small></div>
+      <div class="sc-layer-groups">
+        <details class="sc-layer-group" open>
+          <summary><span class="sc-layer-symbol">▱</span><b>Boundaries & zones</b><span class="sc-layer-count">02</span></summary>
+          <div class="sc-layer-options">
+            <label><input type="checkbox" data-layer="cma" checked><span>Approximate CMA outline</span><i class="sc-layer-dot boundary"></i></label>
+            <label><input type="checkbox" data-layer="wards" checked><span>Sample GCC ward polygons</span><i class="sc-layer-dot ward"></i></label>
+          </div>
+        </details>
+        <details class="sc-layer-group">
+          <summary><span class="sc-layer-symbol">↗</span><b>Transport & movement</b><span class="sc-layer-count">04</span></summary>
+          <div class="sc-layer-options">
+            <label><input type="checkbox" data-layer="supplied-roads"><span>Supplied OSM road sample</span><i class="sc-layer-dot road"></i></label>
+            <label><input type="checkbox" data-layer="metro"><span>Metro corridors</span><i class="sc-layer-dot metro"></i></label>
+            <label><input type="checkbox" data-layer="bus-stops"><span>Bus stops</span><i class="sc-layer-dot bus"></i></label>
+            <label><input type="checkbox" data-layer="roads" checked><span>Simulated planning links</span><i class="sc-layer-dot road"></i></label>
+          </div>
+        </details>
+        <details class="sc-layer-group">
+          <summary><span class="sc-layer-symbol">≈</span><b>Water & environmental context</b><span class="sc-layer-count">03</span></summary>
+          <div class="sc-layer-options">
+            <label><input type="checkbox" data-layer="rivers"><span>Rivers</span><i class="sc-layer-dot water"></i></label>
+            <label><input type="checkbox" data-layer="lakes"><span>Lakes & waterbodies</span><i class="sc-layer-dot water"></i></label>
+            <label><input type="checkbox" data-layer="flood-risk"><span>Historical flood-risk points</span><i class="sc-layer-dot risk"></i></label>
+          </div>
+        </details>
+        <details class="sc-layer-group">
+          <summary><span class="sc-layer-symbol">⌂</span><b>Built infrastructure</b><span class="sc-layer-count">05</span></summary>
+          <div class="sc-layer-options">
+            <label><input type="checkbox" data-layer="public-facilities"><span>Supplied healthcare facilities</span><i class="sc-layer-dot facility"></i></label>
+            <label><input type="checkbox" data-layer="stormwater-mapped"><span>Mapped stormwater features</span><i class="sc-layer-dot drain"></i></label>
+            <label><input type="checkbox" data-layer="power-lines"><span>Mapped power lines</span><i class="sc-layer-dot power"></i></label>
+            <label><input type="checkbox" data-layer="buildings"><span>Sample building footprints</span><i class="sc-layer-dot building"></i></label>
+            <label><input type="checkbox" data-layer="proposed-water"><span>Proposed water route · simulation</span><i class="sc-layer-dot proposed"></i></label>
+          </div>
+        </details>
+        <details class="sc-layer-group">
+          <summary><span class="sc-layer-symbol">⌘</span><b>Planning simulations</b><span class="sc-layer-count">05</span></summary>
+          <div class="sc-layer-options">
+            <label><input type="checkbox" data-layer="facilities" checked><span>Demo service locations</span><i class="sc-layer-dot facility"></i></label>
+            <label><input type="checkbox" data-layer="water"><span>Simulated water network</span><i class="sc-layer-dot water"></i></label>
+            <label><input type="checkbox" data-layer="electricity"><span>Simulated electricity network</span><i class="sc-layer-dot power"></i></label>
+            <label><input type="checkbox" data-layer="drainage"><span>Simulated drainage network</span><i class="sc-layer-dot drain"></i></label>
+            <label><input type="checkbox" data-layer="labels" checked><span>Locality labels</span><i class="sc-layer-dot label"></i></label>
+          </div>
+        </details>
+      </div>
+      <p id="datasetStatus" class="sc-dataset-status">Loading supplied GIS dataset summary…</p>
     </div>
   </section>
-  <aside class="inspector-column">
-    <section class="panel inspector-panel"><div class="panel-title-row"><div><div class="eyebrow">FEATURE INSPECTOR</div><h2>Selected feature</h2></div><span class="subtle-tag">LOCAL DATA</span></div><div id="featureInspector" class="empty-inspector"><span class="empty-icon">◎</span><b>Select a map feature</b><p>Choose a locality or facility to inspect its attributes and geographic position.</p></div></section>
-    <section class="panel quick-panel"><div class="eyebrow">ANALYSIS WORKBENCH</div><h2>Choose a planning tool</h2><a class="quick-link" href="{{ url_for('accessibility_page') }}"><span class="quick-symbol">↗</span><span><b>Accessibility</b><small>Shortest route and facility reach</small></span><i>→</i></a><a class="quick-link" href="{{ url_for('optimization_page') }}"><span class="quick-symbol">⌘</span><span><b>Utility optimization</b><small>Minimum-cost network design</small></span><i>→</i></a><a class="quick-link" href="{{ url_for('conflicts_page') }}"><span class="quick-symbol">◇</span><span><b>Conflict detection</b><small>Crossings and clearance screening</small></span><i>→</i></a><a class="quick-link" href="{{ url_for('resilience_page') }}"><span class="quick-symbol">◉</span><span><b>Network resilience</b><small>Failure impact and remaining flow</small></span><i>→</i></a></section>
+
+  <aside class="sc-side-rail">
+    <section class="sc-inspector panel">
+      <div class="sc-card-heading"><div><span class="sc-eyebrow">02 / FEATURE INSPECTOR</span><h3>Selected feature</h3></div><span class="sc-live-indicator">READY</span></div>
+      <div id="featureInspector" class="empty-inspector sc-empty-inspector"><span class="empty-icon">◎</span><b>Nothing selected yet</b><p>Click a locality, facility or supplied GIS feature on the map to inspect its attributes.</p></div>
+    </section>
+    <section class="sc-tools-card panel">
+      <div class="sc-card-heading"><div><span class="sc-eyebrow">03 / ANALYSIS STUDIO</span><h3>Planning tools</h3></div><a href="{{ url_for('accessibility_page') }}">All tools ↗</a></div>
+      <a class="sc-tool-link" href="{{ url_for('accessibility_page') }}"><span class="sc-tool-icon access">↗</span><span><b>Urban accessibility</b><small>Dijkstra · Shortest route</small></span><i>→</i></a>
+      <a class="sc-tool-link" href="{{ url_for('optimization_page') }}"><span class="sc-tool-icon optimize">⌘</span><span><b>Utility optimization</b><small>Kruskal · Network design</small></span><i>→</i></a>
+      <a class="sc-tool-link" href="{{ url_for('conflicts_page') }}"><span class="sc-tool-icon conflict">◇</span><span><b>Spatial conflict scan</b><small>Shapely · Clearance checks</small></span><i>→</i></a>
+      <a class="sc-tool-link" href="{{ url_for('resilience_page') }}"><span class="sc-tool-icon resilience">◉</span><span><b>Network resilience</b><small>Edmonds–Karp · Flow analysis</small></span><i>→</i></a>
+    </section>
+    <section class="sc-data-note">
+      <span class="sc-note-icon">i</span><div><b>Understand the data</b><p>Supplied GIS extracts are simplified samples. Network links, capacities, facility locations and proposed alignments are simulated academic data — not verified municipal assets.</p><a href="{{ url_for('reports_page') }}">Review outputs & assumptions ↗</a></div>
+    </section>
   </aside>
 </div>
-<section class="recent-section"><div class="section-heading"><div><div class="eyebrow">RECENT ACTIVITY</div><h2>Analysis history</h2></div><a class="text-link" href="{{ url_for('reports_page') }}">Open reports →</a></div><div class="recent-grid">{% for a in analyses %}<a class="recent-card panel" href="{{ url_for('reports_page') }}"><span class="recent-module">{{ a.module }}</span><b>{{ a.title }}</b><small>{{ a.created_at[:16].replace('T',' ') }}</small></a>{% else %}<div class="panel empty-state">No analyses saved yet. Run a planning tool to create your first result.</div>{% endfor %}</div></section>
-<div class="provenance-note"><b>Data provenance:</b> the basemap is supplied by OpenStreetMap. Locality anchors are approximate; generated planning cells, candidate roads, facility locations and all utility attributes are simulated academic demonstration data. They are not verified municipal records or engineering designs.</div>
+
+<section class="sc-lower-grid">
+  <div class="sc-lower-heading"><div><span class="sc-eyebrow">04 / VISUALIZATION</span><h2>Go beyond the map</h2><p>Inspect infrastructure in 3D or compare saved analysis results</p></div></div>
+  <a class="sc-feature-card panel" href="{{ url_for('model_page') }}"><span class="sc-feature-visual model-visual"><i>▱</i><b>3D</b></span><span class="sc-feature-copy"><small>SPATIAL VISUALIZATION</small><b>3D infrastructure studio</b><span>Explore a conceptual road, building and underground utility cutaway.</span><em>Open 3D studio →</em></span></a>
+  <a class="sc-feature-card panel" href="{{ url_for('reports_page') }}"><span class="sc-feature-visual report-visual"><i>▤</i><b>PDF</b></span><span class="sc-feature-copy"><small>DECISION SUPPORT</small><b>Reports & insights</b><span>Review saved runs, assumptions and downloadable PDF / CSV outputs.</span><em>Open report library →</em></span></a>
+</section>
+
+<section class="sc-recent panel">
+  <div class="sc-card-heading"><div><span class="sc-eyebrow">05 / RECENT ACTIVITY</span><h3>Analysis history</h3></div><a href="{{ url_for('reports_page') }}">View all reports ↗</a></div>
+  <div class="sc-recent-list">{% for a in analyses %}
+    <a class="sc-recent-item" href="{{ url_for('reports_page') }}"><span class="sc-recent-mark">{{ a.module[:1] }}</span><span><b>{{ a.title }}</b><small>{{ a.module }} · {{ a.created_at[:16].replace('T',' ') }}</small></span><i>→</i></a>
+  {% else %}<div class="sc-recent-empty">No analyses saved yet. Run a planning tool to create your first report.</div>{% endfor %}</div>
+</section>
+<div class="sc-provenance-footer"><b>Data provenance & limitations</b><span>The OpenStreetMap basemap requires an internet connection. The supplied GIS showcase is bundled locally and may be generalized or incomplete. Approximate locality anchors, generated planning cells, candidate road links, facility locations, utility attributes and analysis costs are simulated. Do not use these outputs as certified engineering designs or live municipal information.</span></div>
 {% endblock %}
