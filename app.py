@@ -57,6 +57,37 @@ def local_map_data():
 def path_coordinates(path):
     return [[NODE_BY_ID[name]['lon'],NODE_BY_ID[name]['lat']] for name in path if name in NODE_BY_ID]
 
+def estimate_route_time(path, distance_km, network=None, snap_distance_km=0):
+    """Estimate time from road-class assumptions; never imply live traffic."""
+    speeds = {'motorway': 80, 'trunk': 70, 'primary': 50, 'secondary': 40,
+              'tertiary': 30, 'residential': 25, 'unclassified': 25, 'service': 15}
+    if not network:
+        return round(float(distance_km) / 25 * 60, 1), 'Simulated candidate links assumed at 25 km/h; not live traffic'
+    edges = {}
+    for edge in network.get('edges', []):
+        edges[frozenset((edge.get('source'), edge.get('target')))] = edge
+    minutes = 0.0
+    for a, b in zip(path, path[1:]):
+        edge = edges.get(frozenset((a, b)))
+        if not edge:
+            continue
+        road_class = edge.get('highway', 'unclassified')
+        if isinstance(road_class, list):
+            road_class = road_class[0] if road_class else 'unclassified'
+        speed = speeds.get(str(road_class), 25)
+        raw_speed = edge.get('maxspeed')
+        if raw_speed is not None:
+            try:
+                parsed = float(str(raw_speed).split()[0])
+                if 5 <= parsed <= 120:
+                    speed = parsed
+            except (TypeError, ValueError):
+                pass
+        length = float(edge.get('length_km', 0))
+        minutes += length / speed * 60
+    minutes += float(snap_distance_km) / 20 * 60
+    return round(minutes, 1), 'Road-class speed assumptions with source maxspeed where parseable; 20 km/h anchor snapping; not live traffic'
+
 
 @app.get('/')
 def workspace():
@@ -79,6 +110,7 @@ def accessibility_run():
     if origin not in NODE_BY_ID or not facility:
         return jsonify({'error':'Choose a valid origin and facility.'}), 400
     target = facility['locality']
+    snap_total_km = 0.0
     if REAL_GEODATA:
         graph = real_road_graph(REAL_GEODATA)
         start_id, start_snap_km = nearest_road_node(REAL_GEODATA, NODE_BY_ID[origin]['lon'], NODE_BY_ID[origin]['lat'])
@@ -90,7 +122,8 @@ def accessibility_run():
             return jsonify({'error':'No connected mapped road route exists for this selection.'}), 422
         best = dict(best)
         best['road_distance_km'] = best['distance']
-        best['distance'] = round(best['distance'] + start_snap_km + end_snap_km, 3)
+        snap_total_km = start_snap_km + end_snap_km
+        best['distance'] = round(best['distance'] + snap_total_km, 3)
         if alt:
             alt = dict(alt)
             alt['road_distance_km'] = alt['distance']
@@ -107,9 +140,10 @@ def accessibility_run():
         route_note = 'Road links and travel weights are simulated demonstration data. Import the expanded CMA OSM road network to enable mapped-road routing.'
     if not best:
         return jsonify({'error':'No connected route exists for this selection.'}), 422
+    travel_minutes, travel_method = estimate_route_time(best.get('path', []), best['distance'], REAL_GEODATA, snap_total_km)
     result = {'origin':origin,'destination':facility['name'],'destination_locality':target,
         'facility_category':facility['category'],'shortest':best,'alternative':alt,
-        'travel_minutes_estimate':round(best['distance']*2.4,1),
+        'travel_minutes_estimate':travel_minutes,'travel_time_method':travel_method,
         'coverage_threshold_km':8,'within_threshold':best['distance'] <= 8,
         'route_coordinates':route,'road_data_mode':'OpenStreetMap' if REAL_GEODATA else 'Simulation',
         'note':route_note}
