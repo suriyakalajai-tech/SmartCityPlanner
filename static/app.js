@@ -34,7 +34,7 @@
     const make=(tag,attrs,parent)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,v));parent.appendChild(el);return el;};
     const layers={grid:$('#mapGrid'),roads:$('#roadLayer'),utilities:$('#utilityLayer'),facilities:$('#facilityLayer'),nodes:$('#nodeLayer')};
     Object.values(layers).forEach(g=>g.replaceChildren());
-    const active=$('input[data-layer]:checked').map(x=>x.dataset.layer);
+    const active=$$('input[data-layer]:checked').map(x=>x.dataset.layer);
     const lons=data.nodes.map(n=>n.lon),lats=data.nodes.map(n=>n.lat),minX=Math.min(...lons)-.012,maxX=Math.max(...lons)+.012,minY=Math.min(...lats)-.009,maxY=Math.max(...lats)+.009;
     const xy=(lon,lat)=>({x:65+(lon-minX)/(maxX-minX)*870,y:55+(maxY-lat)/(maxY-minY)*535});
     const sea=make('path',{d:'M0 0 H1000 V650 H0 Z',class:'map-sea'},layers.grid);
