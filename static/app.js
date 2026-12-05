@@ -60,7 +60,7 @@
       if(!mr.ok||!sr.ok)throw new Error('Map service returned '+mr.status+'/'+sr.status);
       mapData=await mr.json();const summary=await sr.json();
       if(!Array.isArray(mapData.nodes)||!Array.isArray(mapData.roads)||!mapData.nodes.length)throw new Error('Local simulation data is empty or malformed');
-      $('#statLocalities').textContent=summary.localities;$('#statRoads').textContent=summary.road_links;$('#statFacilities').textContent=summary.facilities;$('#statUtilities').textContent=summary.utility_segments;
+      $('#statLocalities').textContent=summary.localities;const cells=$('#statPlanningCells');if(cells)cells.textContent=summary.planning_cells??0;$('#statRoads').textContent=summary.road_links;$('#statFacilities').textContent=summary.facilities;$('#statUtilities').textContent=summary.utility_segments;
       leafletMap=L.map('cityLeafletMap',{preferCanvas:true,scrollWheelZoom:true,zoomControl:true}).setView([13.05,80.15],9);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'}).addTo(leafletMap);
       leafletLayers={roads:L.layerGroup().addTo(leafletMap),utilities:L.layerGroup().addTo(leafletMap),facilities:L.layerGroup().addTo(leafletMap),localities:L.layerGroup().addTo(leafletMap)};
