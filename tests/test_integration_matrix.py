@@ -162,7 +162,7 @@ def test_supplied_demo_gis_bundle_is_available_and_provenance_is_explicit(client
     assert response.status_code == 200
     payload = response.get_json()
     assert payload["available"] is True
-    assert payload["manifest"]["layers"]["wards"]["feature_count"] == 40
+    assert payload["manifest"]["layers"]["wards"]["feature_count"] == 60
     assert payload["layers"]["wards"]["type"] == "FeatureCollection"
     assert payload["layers"]["proposed_water"]["classification"] == "simulated"
     assert "approximate" in payload["layers"]["cma"]["note"].lower()
