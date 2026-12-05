@@ -142,6 +142,9 @@ def conflicts_run():
             segments.append({'kind':kind,'edge':edge,'geometry':line})
     geometries = [s['geometry'] for s in segments]
     index = STRtree(geometries) if geometries else None
+    # STRtree geometry uses kilometres in this local projected approximation.
+    # Convert the user-facing clearance threshold from metres to kilometres before comparison.
+    clearance_km = clearance / 1000.0
     conflicts, seen = [], set()
     for i, segment in enumerate(segments):
         for candidate in index.query(segment['geometry']) if index is not None else []:
@@ -157,11 +160,12 @@ def conflicts_run():
             seen.add(key)
             distance = segment['geometry'].distance(other['geometry'])
             intersects = segment['geometry'].intersects(other['geometry'])
-            if intersects or distance < clearance:
+            if intersects or distance < clearance_km:
+                distance_m = distance * 1000.0
                 conflicts.append({'utility_a':segment['kind'],'edge_a':segment['edge']['id'],
                     'utility_b':other['kind'],'edge_b':other['edge']['id'],
                     'type':'Crossing / overlap' if intersects else 'Clearance below threshold',
-                    'distance_m':round(distance,2),'severity':'High' if intersects or distance < clearance*0.5 else 'Review'})
+                    'distance_m':round(distance_m,2),'severity':'High' if intersects or distance < clearance_km*0.5 else 'Review'})
     result = {'clearance_m':clearance,'candidate_segments':len(segments),
         'conflict_count':len(conflicts),'conflicts':conflicts,
         'index':'Shapely STRtree spatial candidate index',
