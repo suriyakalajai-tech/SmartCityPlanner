@@ -26,7 +26,7 @@
       $('#statUtilities').textContent=summary.utility_segments;
       window.drawCityMap = () => drawMap(data);
       drawMap(data);
-    } catch(e) { toast('Could not load the local map dataset.'); }
+    } catch(e) { console.error('Smart City map load/render failed:', e); toast('Map could not be rendered. Open Console for details.'); }
   }
   function drawMap(data) {
     const svg=$('#cityMap'); if(!svg)return;
