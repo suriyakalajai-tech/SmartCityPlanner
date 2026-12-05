@@ -80,3 +80,27 @@ def test_pdf_and_csv_exports_are_available():
     csv = client.get('/reports/csv')
     assert csv.status_code == 200
     assert csv.mimetype == 'text/csv'
+
+
+def test_saved_analysis_comparison_requires_same_module_and_returns_metric_deltas():
+    client = app.test_client()
+    first = client.post('/api/optimization', json={'utility':'Water'}).get_json()
+    second = client.post('/api/optimization', json={'utility':'Electricity'}).get_json()
+    compared = client.post('/api/reports/compare', json={
+        'baseline_id':first['analysis_id'],'scenario_id':second['analysis_id']
+    })
+    assert compared.status_code == 200
+    payload = compared.get_json()
+    assert payload['module'] == 'Optimization'
+    assert any(metric['label'] == 'Optimized cost' for metric in payload['comparisons'])
+    same_module_error = client.post('/api/reports/compare', json={
+        'baseline_id':first['analysis_id'],'scenario_id':first['analysis_id']
+    })
+    assert same_module_error.status_code == 400
+    other_module = client.post('/api/accessibility', json={
+        'origin':'Adyar','facility':FACILITIES[0]['id']
+    }).get_json()
+    mismatch = client.post('/api/reports/compare', json={
+        'baseline_id':first['analysis_id'],'scenario_id':other_module['analysis_id']
+    })
+    assert mismatch.status_code == 400
