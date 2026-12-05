@@ -219,6 +219,11 @@
   });
   loadMap();
   const form=$('#analysisForm');
+  if(form?.dataset.endpoint==='/api/accessibility'){
+    const requestedOrigin=new URLSearchParams(window.location.search).get('origin');
+    const originSelect=form.querySelector('[name="origin"]');
+    if(requestedOrigin&&originSelect&&[...originSelect.options].some(option=>option.value===requestedOrigin||option.textContent===requestedOrigin))originSelect.value=requestedOrigin;
+  }
   if(form)form.addEventListener('submit',async event=>{
     event.preventDefault();const button=$('button[type=submit]',form)||$('button',form);button.disabled=true;const original=button.innerHTML;button.textContent='Calculating…';
     const fd=new FormData(form),payload={};for(const [k,v] of fd.entries()){if(payload[k]!==undefined)payload[k]=Array.isArray(payload[k])?payload[k].concat(v):[payload[k],v];else payload[k]=v;}
