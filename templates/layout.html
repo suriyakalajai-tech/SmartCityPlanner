@@ -2,44 +2,48 @@
 <html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f6f8"><title>{% block title %}Smart City Planner{% endblock %}</title>
+  <meta name="theme-color" content="#f4f7fa"><meta name="description" content="Chennai Metropolitan Area urban infrastructure planning demonstrator">
+  <title>{% block title %}Urban Systems · Chennai Planning Intelligence{% endblock %}</title>
+  <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
-{% block head %}{% endblock %}
+  {% block head %}{% endblock %}
 </head>
 <body>
 <div class="app-shell">
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="{{ url_for('workspace') }}"><span class="brand-mark">SC</span><span><b>Urban Systems</b><small>Planning workspace</small></span></a>
-    <div class="nav-caption">WORKSPACE</div>
+    <a class="brand" href="{{ url_for('workspace') }}"><span class="brand-mark">US</span><span><b>Urban Systems</b><small>Chennai planning intelligence</small></span></a>
+    <div class="workspace-switch"><span class="workspace-switch-icon">⌖</span><span><b>Chennai Metropolitan Area</b><small>Demonstration workspace</small></span></div>
+    <div class="nav-caption">CITY INTELLIGENCE</div>
     <nav class="nav-list">
-      <a class="nav-link {{ 'active' if page=='workspace' else '' }}" href="{{ url_for('workspace') }}"><span class="nav-icon">⌖</span>City workspace</a>
+      <a class="nav-link {{ 'active' if page=='workspace' else '' }}" href="{{ url_for('workspace') }}"><span class="nav-icon">▦</span>Overview</a>
+      <a class="nav-link {{ 'active' if page=='explorer' else '' }}" href="{{ url_for('workspace') }}#geographic-explorer"><span class="nav-icon">◎</span>Geographic explorer</a>
     </nav>
-    <div class="nav-caption">ANALYSIS MODULES</div>
+    <div class="nav-caption">NETWORK ANALYSIS</div>
     <nav class="nav-list">
       <a class="nav-link {{ 'active' if page=='accessibility' else '' }}" href="{{ url_for('accessibility_page') }}"><span class="nav-icon">↗</span>Accessibility</a>
       <a class="nav-link {{ 'active' if page=='optimization' else '' }}" href="{{ url_for('optimization_page') }}"><span class="nav-icon">⌘</span>Utility optimization</a>
-      <a class="nav-link {{ 'active' if page=='conflicts' else '' }}" href="{{ url_for('conflicts_page') }}"><span class="nav-icon">◇</span>Conflict analysis</a>
-      <a class="nav-link {{ 'active' if page=='resilience' else '' }}" href="{{ url_for('resilience_page') }}"><span class="nav-icon">◉</span>Resilience simulator</a>
+      <a class="nav-link {{ 'active' if page=='conflicts' else '' }}" href="{{ url_for('conflicts_page') }}"><span class="nav-icon">◇</span>Conflict detection</a>
+      <a class="nav-link {{ 'active' if page=='resilience' else '' }}" href="{{ url_for('resilience_page') }}"><span class="nav-icon">◉</span>Network resilience</a>
     </nav>
-    <div class="nav-caption">DELIVERABLES</div>
+    <div class="nav-caption">VISUALIZATION & OUTPUT</div>
     <nav class="nav-list">
-      <a class="nav-link {{ 'active' if page=='reports' else '' }}" href="{{ url_for('reports_page') }}"><span class="nav-icon">▤</span>Reports</a>
-      <a class="nav-link {{ 'active' if page=='model' else '' }}" href="{{ url_for('model_page') }}"><span class="nav-icon">▱</span>3D utility model</a>
+      <a class="nav-link {{ 'active' if page=='model' else '' }}" href="{{ url_for('model_page') }}"><span class="nav-icon">▱</span>3D infrastructure</a>
+      <a class="nav-link {{ 'active' if page=='reports' else '' }}" href="{{ url_for('reports_page') }}"><span class="nav-icon">▤</span>Reports & insights</a>
     </nav>
-    <div class="sidebar-foot"><span class="status-dot"></span><span>Local dataset active</span><small>Demonstration environment</small></div>
+    <div class="sidebar-foot"><span class="status-dot"></span><span>Local simulation dataset</span><small>No live municipal telemetry</small></div>
   </aside>
   <main class="main-area">
     <header class="topbar">
       <button class="icon-button mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button>
-      <div class="breadcrumbs"><span>Urban Systems</span><span class="crumb-sep">/</span><b>{% block breadcrumb %}Workspace{% endblock %}</b></div>
-      <div class="top-actions"><span class="environment-label"><i></i> LOCAL DATA</span><button class="icon-button theme-toggle" id="themeToggle" aria-label="Toggle light and dark theme">◐</button></div>
+      <div class="breadcrumbs"><span>Urban Systems</span><span class="crumb-sep">/</span><b>{% block breadcrumb %}Overview{% endblock %}</b></div>
+      <div class="top-actions"><span class="environment-label"><i></i> CMA DEMONSTRATOR</span><button class="icon-button theme-toggle" id="themeToggle" aria-label="Toggle light and dark theme">◐</button></div>
     </header>
     <section class="page-content">{% block content %}{% endblock %}</section>
-    <footer class="app-footer"><span>SMART CITY NAVIGATION &amp; UTILITY NETWORK PLANNER</span><span>Academic planning prototype · Simulated network attributes</span></footer>
+    <footer class="app-footer"><span>URBAN INFRASTRUCTURE INTELLIGENCE</span><span>Academic demonstrator · Approximate geography · Simulated network attributes</span></footer>
   </main>
 </div>
-<div class="toast" id="toast" role="status"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body></html>
