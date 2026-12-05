@@ -58,3 +58,13 @@ The included `render.yaml` describes a free Python web service in Singapore. Its
 
 ## Privacy
 The application does not request names, student IDs, email addresses or personal profiles. Avoid placing personal information in analysis titles or notes.
+
+
+## Transition to real mapped road geography
+
+- The Leaflet basemap uses OpenStreetMap tiles and the overview can display a separately imported OSM road layer and expanded-CMA boundary.
+- A one-time importer is provided in `tools/import_osm.py`. It requires an authoritative expanded 5,904 km² CMA GeoJSON boundary and refuses to accept an area consistent with the older 1,189 km² planning area.
+- After importing, commit `static/data/cma_osm_network.json` and `static/data/cma_boundary.geojson`. The app then serves the imported road layer and uses the OSM road graph for accessibility routing, snapping approximate locality/facility anchors to nearby mapped road vertices.
+- Until those files are installed, the website deliberately falls back to its labelled demonstration network. The presence of OpenStreetMap raster tiles alone does not mean the analysis is using real road data.
+- Utility optimization, underground utility conflict screening and network-capacity resilience still use simulated utility alignments/capacities. They must not be presented as verified underground infrastructure.
+- Import instructions and provenance: [REAL_DATA_IMPORT.md](REAL_DATA_IMPORT.md). OSM data is licensed under ODbL 1.0; attribution is displayed in the map.
