@@ -1,0 +1,64 @@
+from app import app, NODES, FACILITIES, ROAD_PAIRS
+
+
+def test_map_and_summary_cover_expanded_cma_dataset():
+    client = app.test_client()
+    data = client.get('/api/map').get_json()
+    summary = client.get('/api/summary').get_json()
+    assert len(data['nodes']) == len(NODES)
+    assert len(data['nodes']) >= 200
+    assert len(data['facilities']) == len(FACILITIES)
+    assert summary['localities'] == len(NODES)
+    assert summary['road_links'] == len(ROAD_PAIRS)
+
+
+def test_accessibility_endpoint_validates_and_calculates():
+    client = app.test_client()
+    response = client.post('/api/accessibility', json={
+        'origin': 'Adyar', 'facility': FACILITIES[0]['id']
+    })
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result['shortest']['distance'] >= 0
+    assert result['shortest']['path'][0] == 'Adyar'
+    assert result['route_coordinates']
+
+
+def test_optimization_returns_component_diagnostics():
+    client = app.test_client()
+    response = client.post('/api/optimization', json={'utility': 'Water'})
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result['selected_edges'] <= len(NODES) - 1
+    assert result['component_count'] >= 1
+    assert result['is_spanning_tree'] == (result['component_count'] == 1 and result['selected_edges'] == len(NODES)-1)
+
+
+def test_conflict_clearance_is_consistently_reported_in_metres():
+    client = app.test_client()
+    response = client.post('/api/conflicts', json={
+        'clearance': 1.5, 'utilities': ['Water', 'Electricity', 'Drainage']
+    })
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result['clearance_m'] == 1.5
+    assert result['conflict_count'] == len(result['conflicts'])
+    assert all(0 <= item['distance_m'] < 1.5 for item in result['conflicts'])
+
+
+def test_resilience_failure_simulation_returns_flow_and_components():
+    client = app.test_client()
+    response = client.post('/api/resilience', json={
+        'utility': 'Water', 'source': 'Adyar', 'sink': 'Tambaram', 'failed_edge': 'U1'
+    })
+    assert response.status_code == 200
+    result = response.get_json()
+    assert result['flow_before'] >= result['flow_after'] >= 0
+    assert result['component_count'] >= 1
+
+
+def test_invalid_module_inputs_return_client_errors():
+    client = app.test_client()
+    assert client.post('/api/accessibility', json={'origin': 'Unknown', 'facility': 'F1'}).status_code == 400
+    assert client.post('/api/optimization', json={'utility': 'Gas'}).status_code == 400
+    assert client.post('/api/resilience', json={'utility': 'Water', 'source': 'Adyar', 'sink': 'Adyar', 'failed_edge': 'U1'}).status_code == 400
