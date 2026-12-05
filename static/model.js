@@ -10,7 +10,7 @@ import * as THREE from './vendor/three.module.js';
  const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-12,22,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
  const fill=new THREE.DirectionalLight(0x8cc9e8,.75);fill.position.set(14,9,-12);scene.add(fill);
  const mat=(color,roughness=.82,metalness=.02)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
- const M={soil:mat(0xb58d67),side:mat(0x94704f),road:mat(0x414b55),mark:mat(0xf4f1d8),building:mat(0xd8e0e5),building2:mat(0xaebdc6),glass:mat(0x83b6ca,.3,.15),water:mat(0x168ed0,.32,.12),power:mat(0xe0a331,.45,.15),drain:mat(0x328e79,.48,.08),metal:mat(0x6b747a,.5,.2)};
+ const M={soil:new THREE.MeshStandardMaterial({color:0xb58d67,transparent:true,opacity:.18,depthWrite:false,roughness:.95}),side:mat(0x94704f),road:mat(0x414b55),mark:mat(0xf4f1d8),building:mat(0xd8e0e5),building2:mat(0xaebdc6),glass:mat(0x83b6ca,.3,.15),water:mat(0x168ed0,.32,.12),power:mat(0xe0a331,.45,.15),drain:mat(0x328e79,.48,.08),metal:mat(0x6b747a,.5,.2)};
  const surface=new THREE.Group(),water=new THREE.Group(),electricity=new THREE.Group(),drainage=new THREE.Group(),context=new THREE.Group();scene.add(surface,water,electricity,drainage,context);
  function box(parent,name,x,y,z,w,h,d,material){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.name=name;o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
  function pipe(parent,name,pts,r,material){const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const o=new THREE.Mesh(new THREE.TubeGeometry(curve,64,r,12,false),material);o.name=name;o.castShadow=true;parent.add(o);return o;}
