@@ -1,4 +1,5 @@
 import csv
+import gzip
 import io
 import json
 import math
@@ -322,6 +323,20 @@ def model_page():
 @app.get('/api/map')
 def map_api():
     return jsonify(local_map_data())
+
+
+@app.get('/api/demo-layers')
+def demo_layers_api():
+    """Serve the compact, locally bundled GIS subset supplied for the demo."""
+    data_path = os.path.join(os.path.dirname(__file__), 'static', 'data', 'demo_layers.json.gz')
+    try:
+        with gzip.open(data_path, 'rt', encoding='utf-8') as handle:
+            payload = json.load(handle)
+    except (OSError, EOFError, json.JSONDecodeError):
+        return jsonify({'available': False, 'error': 'The supplied GIS demo bundle is unavailable.'}), 503
+    response = jsonify({'available': True, **payload})
+    response.headers['Cache-Control'] = 'public, max-age=3600'
+    return response
 
 
 @app.get('/api/geodata')
