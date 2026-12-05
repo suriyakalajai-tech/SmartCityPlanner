@@ -231,7 +231,7 @@ def resilience_run():
         'failed_edge_coordinates':[[NODE_BY_ID[next(e for e in edges if e['id']==failed)['source']]['lon'],
                                     NODE_BY_ID[next(e for e in edges if e['id']==failed)['source']]['lat'],
                                     NODE_BY_ID[next(e for e in edges if e['id']==failed)['target']]['lon'],
-                                    NODE_BY_ID[next(e for e in edges if e['id']==failed)['target']]['lat']],
+                                    NODE_BY_ID[next(e for e in edges if e['id']==failed)['target']]['lat']]],
         'note':'Capacity values and failure scenarios are simulated planning assumptions, not live utility telemetry.'}
     result['analysis_id'] = save_analysis('Resilience','Failure simulation: '+failed,dict(data),result)
     return jsonify(result)
