@@ -28,7 +28,7 @@ _LOCALITIES += [
 ("Gummidipoondi",13.4070,80.1080),("Ponneri",13.3220,80.1940),("Minjur",13.2790,80.2580),
 ("Puzhal",13.1570,80.2040),("Red Hills",13.1880,80.1870),("Thiruninravur",13.1210,80.0340),
 ("Tiruvallur",13.1430,79.9080),("Tiruttani",13.1760,79.6160),("Arakkonam",13.0840,79.6700),
-("Sriperumbudur",12.9670,79.9450),("Kanchipuram",12.8340,79.7030),("Walajabad",12.7900,79.8240),
+("Sriperumbudur",12.9670,79.9450),("Kanchipuram",12.8340,79.7030),
 ("Kundrathur",12.9970,80.0970),("Poonamallee",13.0480,80.0950),("Thiruverkadu",13.0720,80.1260),
 ("Mangadu",13.0390,80.0610),("Maraimalai Nagar",12.7930,80.0250),("Guduvancheri",12.8450,80.0610),
 ("Chengalpattu",12.6920,79.9770),("Uthiramerur",12.6140,79.7580),("Perungalathur",12.9040,80.0860),
