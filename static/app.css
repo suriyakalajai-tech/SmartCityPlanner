@@ -27,3 +27,6 @@ html[data-theme=dark] .map-sea,html[data-theme=dark] .map-coast-fill{fill:#153c5
 .analysis-failed{fill:none;stroke:#c13c49;stroke-width:6;stroke-dasharray:9 5}
 html[data-theme=dark] .analysis-map-land{fill:#263a39}
 @media(max-width:540px){.analysis-map svg{min-height:170px}.map-attribution{max-width:72%;font-size:7px}}
+
+.map-coverage-envelope{fill:rgba(72,142,174,.08);stroke:#4d8fae;stroke-width:2.2;stroke-dasharray:8 5;vector-effect:non-scaling-stroke}
+html[data-theme=dark] .map-coverage-envelope{fill:rgba(67,156,193,.1);stroke:#5db4d7}
