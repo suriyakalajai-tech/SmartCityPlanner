@@ -9,11 +9,13 @@ DATA_DIR = Path(os.environ.get('DATA_DIR', Path(__file__).parent / 'instance'))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = DATA_DIR / 'smartcity.db'
 
+
 def connect():
     db = sqlite3.connect(DB_PATH)
     db.row_factory = sqlite3.Row
     db.execute('PRAGMA foreign_keys=ON')
     return db
+
 
 def init_db():
     with connect() as db:
@@ -37,6 +39,7 @@ def init_db():
         );
         ''')
 
+
 def save_analysis(module, title, inputs, result):
     with connect() as db:
         cur = db.execute(
@@ -45,10 +48,12 @@ def save_analysis(module, title, inputs, result):
         )
         return cur.lastrowid
 
+
 def get_analyses(limit=100):
     with connect() as db:
         rows = db.execute('SELECT * FROM analyses ORDER BY id DESC LIMIT ?', (limit,)).fetchall()
     return [dict(row) for row in rows]
+
 
 def get_analysis(analysis_id):
     with connect() as db:
