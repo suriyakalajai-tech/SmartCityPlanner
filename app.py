@@ -9,6 +9,7 @@ from shapely.geometry import LineString
 from shapely.strtree import STRtree
 from algorithms import dijkstra, alternative_path, kruskal, connected_components, edmonds_karp
 from database import init_db, save_analysis, get_analyses, get_analysis
+from real_geodata import load_real_geodata, road_graph as real_road_graph, nearest_road_node
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024
@@ -18,6 +19,7 @@ init_db()
 # utility alignments and depths below are simulated, not surveyed municipal assets.
 from simulation_data import NODES, ROAD_PAIRS, FACILITIES, UTILITY_COSTS, UTILITY_CAPACITY, UTILITY_DEPTH
 NODE_BY_ID = {n['id']: n for n in NODES}
+REAL_GEODATA = load_real_geodata()
 
 
 def road_edges():
@@ -71,18 +73,41 @@ def accessibility_run():
     facility = next((f for f in FACILITIES if f['id'] == facility_id), None)
     if origin not in NODE_BY_ID or not facility:
         return jsonify({'error':'Choose a valid origin and facility.'}), 400
-    graph = graph_from_edges(road_edges())
     target = facility['locality']
-    best = dijkstra(graph, origin, target)
-    alt = alternative_path(graph, origin, target)
+    if REAL_GEODATA:
+        graph = real_road_graph(REAL_GEODATA)
+        start_id, start_snap_km = nearest_road_node(REAL_GEODATA, NODE_BY_ID[origin]['lon'], NODE_BY_ID[origin]['lat'])
+        end_id, end_snap_km = nearest_road_node(REAL_GEODATA, facility['lon'], facility['lat'])
+        best = dijkstra(graph, start_id, end_id)
+        alt = alternative_path(graph, start_id, end_id)
+        road_nodes = {n['id']: n for n in REAL_GEODATA['nodes']}
+        if not best:
+            return jsonify({'error':'No connected mapped road route exists for this selection.'}), 422
+        best = dict(best)
+        best['road_distance_km'] = best['distance']
+        best['distance'] = round(best['distance'] + start_snap_km + end_snap_km, 3)
+        if alt:
+            alt = dict(alt)
+            alt['road_distance_km'] = alt['distance']
+            alt['distance'] = round(alt['distance'] + start_snap_km + end_snap_km, 3)
+        route = [[NODE_BY_ID[origin]['lon'],NODE_BY_ID[origin]['lat']]]
+        route += [[road_nodes[n]['lon'],road_nodes[n]['lat']] for n in best['path'] if n in road_nodes]
+        route += [[facility['lon'],facility['lat']]]
+        route_note = 'Route follows imported OpenStreetMap road geometry. Origin locality and facility points are approximate demonstration anchors snapped to the nearest mapped road vertex; travel time remains an indicative estimate, not live traffic.'
+    else:
+        graph = graph_from_edges(road_edges())
+        best = dijkstra(graph, origin, target)
+        alt = alternative_path(graph, origin, target)
+        route = path_coordinates(best['path']) if best else []
+        route_note = 'Road links and travel weights are simulated demonstration data. Import the expanded CMA OSM road network to enable mapped-road routing.'
     if not best:
         return jsonify({'error':'No connected route exists for this selection.'}), 422
     result = {'origin':origin,'destination':facility['name'],'destination_locality':target,
         'facility_category':facility['category'],'shortest':best,'alternative':alt,
         'travel_minutes_estimate':round(best['distance']*2.4,1),
         'coverage_threshold_km':8,'within_threshold':best['distance'] <= 8,
-        'route_coordinates':path_coordinates(best['path']),
-        'note':'Road links and travel weights are simulated demonstration data.'}
+        'route_coordinates':route,'road_data_mode':'OpenStreetMap' if REAL_GEODATA else 'Simulation',
+        'note':route_note}
     analysis_id = save_analysis('Accessibility','Accessibility: '+origin+' to '+facility['name'],dict(data),result)
     result['analysis_id'] = analysis_id
     return jsonify(result)
@@ -320,6 +345,23 @@ def map_api():
     return jsonify(local_map_data())
 
 
+@app.get('/api/geodata')
+def geodata_api():
+    if not REAL_GEODATA:
+        return jsonify({'available':False,'source':'OpenStreetMap','message':'Expanded CMA road-network import has not been installed yet.'})
+    boundary_path = os.path.join(os.path.dirname(__file__),'static','data','cma_boundary.geojson')
+    try:
+        with open(boundary_path,encoding='utf-8') as handle:
+            boundary = json.load(handle)
+    except (OSError,ValueError):
+        boundary = None
+    return jsonify({'available':True,'source':REAL_GEODATA.get('source','OpenStreetMap contributors'),
+        'license':REAL_GEODATA.get('license','ODbL 1.0'),'imported_at':REAL_GEODATA.get('imported_at'),
+        'node_count':REAL_GEODATA.get('node_count',len(REAL_GEODATA['nodes'])),
+        'edge_count':REAL_GEODATA.get('edge_count',len(REAL_GEODATA['edges'])),
+        'boundary':boundary,'roads':REAL_GEODATA.get('road_features',{'type':'FeatureCollection','features':[]})})
+
+
 @app.get('/api/summary')
 def summary_api():
     named_localities = sum(1 for node in NODES if node.get('core'))
@@ -329,7 +371,7 @@ def summary_api():
         'dataset_nodes':len(NODES),'dataset_facilities':len(FACILITIES),
         'simulation_edges':len(ROAD_PAIRS),'analyses':len(get_analyses(10000)),
         'cma_area_sq_km':5904,
-        'data_mode':'Expanded offline Chennai Metropolitan Area demonstration dataset'})
+        'data_mode':'OpenStreetMap road network imported' if REAL_GEODATA else 'Expanded offline CMA demonstration dataset','real_road_nodes':REAL_GEODATA.get('node_count',0) if REAL_GEODATA else 0,'real_road_segments':REAL_GEODATA.get('edge_count',0) if REAL_GEODATA else 0})
 
 
 @app.get('/healthz')
