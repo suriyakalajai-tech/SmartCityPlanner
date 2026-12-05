@@ -7,9 +7,11 @@ from datetime import datetime, timezone
 from flask import Flask, jsonify, render_template, request, send_file, abort
 from shapely.geometry import LineString
 from shapely.strtree import STRtree
+from pyproj import Transformer
 from algorithms import dijkstra, alternative_path, kruskal, connected_components, edmonds_karp
 from database import init_db, save_analysis, get_analyses, get_analysis
 from real_geodata import load_real_geodata, road_graph as real_road_graph, nearest_road_node
+from spatial_analysis import detect_line_conflicts
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024
@@ -173,60 +175,37 @@ def conflicts_run():
     kinds = list(dict.fromkeys(kinds))
     if len(kinds) < 2 or any(k not in UTILITY_COSTS for k in kinds):
         return jsonify({'error':'Choose at least two valid utility networks.'}), 400
+    # Chennai is within UTM zone 44N. Project WGS84 coordinates to metres
+    # before applying clearance thresholds; degree or kilometre approximations
+    # are not suitable for metre-based engineering screening.
+    transformer = Transformer.from_crs('EPSG:4326', 'EPSG:32644', always_xy=True)
+    lane_offsets_m = {'Water': -4.0, 'Electricity': 4.0, 'Drainage': 8.0}
     segments = []
     for kind in kinds:
         for edge in utility_edges(kind):
             a,b = NODE_BY_ID[edge['source']],NODE_BY_ID[edge['target']]
-            # Local planar approximation in kilometres for this demonstration geometry.
-            # Each simulated service is placed in a distinct corridor lane (km offsets).
-            # This avoids the previous false result where all three networks occupied
-            # identical geometry and every shared segment was reported as a conflict.
-            lateral_offset_km = {'Water': -0.004, 'Electricity': 0.004, 'Drainage': 0.008}[kind]
-            line = LineString([(a['lon']*111.0*math.cos(math.radians(13))+lateral_offset_km,a['lat']*111.0),
-                               (b['lon']*111.0*math.cos(math.radians(13))+lateral_offset_km,b['lat']*111.0)])
+            ax, ay = transformer.transform(a['lon'], a['lat'])
+            bx, by = transformer.transform(b['lon'], b['lat'])
+            offset = lane_offsets_m[kind]
+            line = LineString([(ax + offset, ay), (bx + offset, by)])
             segments.append({'kind':kind,'edge':edge,'geometry':line})
-    geometries = [s['geometry'] for s in segments]
-    index = STRtree(geometries) if geometries else None
-    # STRtree geometry uses kilometres in this local projected approximation.
-    # Convert the user-facing clearance threshold from metres to kilometres before comparison.
-    clearance_km = clearance / 1000.0
-    conflicts, seen = [], set()
-    for i, segment in enumerate(segments):
-        for candidate in index.query(segment['geometry']) if index is not None else []:
-            j = int(candidate)
-            if i >= j:
-                continue
-            other = segments[j]
-            if segment['kind'] == other['kind']:
-                continue
-            key = (i,j)
-            if key in seen:
-                continue
-            seen.add(key)
-            geometry_a, geometry_b = segment['geometry'], other['geometry']
-            # Reject degenerate or invalid candidate segments before GEOS measurements.
-            if (geometry_a.is_empty or geometry_b.is_empty or
-                not geometry_a.is_valid or not geometry_b.is_valid or
-                geometry_a.length <= 1e-9 or geometry_b.length <= 1e-9):
-                continue
-            distance = geometry_a.distance(geometry_b)
-            if not math.isfinite(distance):
-                continue
-            intersects = geometry_a.intersects(geometry_b)
-            if intersects or distance < clearance_km:
-                distance_m = distance * 1000.0
-                conflicts.append({'utility_a':segment['kind'],'edge_a':segment['edge']['id'],
-                    'utility_b':other['kind'],'edge_b':other['edge']['id'],
-                    'type':'Crossing / overlap' if intersects else 'Clearance below threshold',
-                    'distance_m':round(distance_m,2),'severity':'High' if intersects or distance < clearance_km*0.5 else 'Review',
-                    'coordinates_a':[[NODE_BY_ID[segment['edge']['source']]['lon'],NODE_BY_ID[segment['edge']['source']]['lat']],
-                                    [NODE_BY_ID[segment['edge']['target']]['lon'],NODE_BY_ID[segment['edge']['target']]['lat']]],
-                    'coordinates_b':[[NODE_BY_ID[other['edge']['source']]['lon'],NODE_BY_ID[other['edge']['source']]['lat']],
-                                    [NODE_BY_ID[other['edge']['target']]['lon'],NODE_BY_ID[other['edge']['target']]['lat']] ]})
+    detected = detect_line_conflicts(segments, clearance)
+    conflicts = []
+    for item in detected:
+        segment, other = segments[item['index_a']], segments[item['index_b']]
+        distance_m = item['distance_m']
+        conflicts.append({'utility_a':segment['kind'],'edge_a':segment['edge']['id'],
+            'utility_b':other['kind'],'edge_b':other['edge']['id'],
+            'type':item['type'],'distance_m':round(distance_m,2),
+            'severity':'High' if item['type'] == 'Crossing / overlap' or distance_m < clearance*0.5 else 'Review',
+            'coordinates_a':[[NODE_BY_ID[segment['edge']['source']]['lon'],NODE_BY_ID[segment['edge']['source']]['lat']],
+                            [NODE_BY_ID[segment['edge']['target']]['lon'],NODE_BY_ID[segment['edge']['target']]['lat']]],
+            'coordinates_b':[[NODE_BY_ID[other['edge']['source']]['lon'],NODE_BY_ID[other['edge']['source']]['lat']],
+                            [NODE_BY_ID[other['edge']['target']]['lon'],NODE_BY_ID[other['edge']['target']]['lat']]]})
     result = {'clearance_m':clearance,'candidate_segments':len(segments),
         'conflict_count':len(conflicts),'conflicts':conflicts,
-        'index':'Shapely STRtree spatial candidate index',
-        'note':'Clearance checks use simulated local utility alignments and a local planar approximation; validate survey coordinates before engineering use.'}
+        'index':'Buffered Shapely STRtree in projected EPSG:32644 metre coordinates',
+        'note':'Clearance checks use simulated utility alignments projected from WGS84 to UTM zone 44N (EPSG:32644). Candidate searches are buffered by the requested clearance. Validate surveyed coordinates before engineering use.'}
     result['analysis_id'] = save_analysis('Conflict detection','Utility spatial conflict scan',dict(data),result)
     return jsonify(result)
 
