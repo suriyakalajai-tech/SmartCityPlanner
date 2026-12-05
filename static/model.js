@@ -5,8 +5,8 @@ import * as THREE from './vendor/three.module.js';
   if (!host) return;
   const selection = document.getElementById('modelSelection');
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xe8f0f2);
-  scene.fog = new THREE.Fog(0xe8f0f2, 105, 190);
+  scene.background = new THREE.Color(0xeaf0f6);
+  scene.fog = new THREE.Fog(0xeaf0f6, 115, 205);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 320);
   let renderer;
   try {
@@ -21,21 +21,26 @@ import * as THREE from './vendor/three.module.js';
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   host.replaceChildren(renderer.domElement);
   renderer.domElement.setAttribute('aria-label','Interactive 3D Chennai metropolitan planning model');
 
-  scene.add(new THREE.HemisphereLight(0xf5fbff,0x78867e,2.15));
+  scene.add(new THREE.HemisphereLight(0xf8fbff,0x738395,2.0));
   const sun=new THREE.DirectionalLight(0xffffff,2.0);
-  sun.position.set(-65,95,45);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
-  const fill=new THREE.DirectionalLight(0x8cc9e8,.55);fill.position.set(65,35,-60);scene.add(fill);
+  sun.position.set(-65,95,45);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-0.00015;scene.add(sun);
+  const fill=new THREE.DirectionalLight(0x93c5fd,.7);fill.position.set(65,35,-60);scene.add(fill);
 
   const material=(color,roughness=.82,metalness=.02)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
   const mats={
-    terrain:material(0xd8e3d8), water:material(0x4eabc4,.4), road:material(0x697984),
-    majorRoad:material(0xc18d50), building:material(0xcbd6dc), tall:material(0x9fb4c1),
-    glass:material(0x78a9bc,.35,.1), park:material(0x83a88a), facility:material(0x327cb0),
-    waterPipe:material(0x168fc8,.4,.12), power:material(0xd69a28,.42,.1),
-    drain:material(0x139b83,.45,.08), white:material(0xffffff)
+    terrain:material(0xcbdccf), water:material(0x38bdf8,.34,.08), road:material(0x64748b),
+    majorRoad:material(0xf0a43b), building:material(0xdbe4ee), tall:material(0x9fb7ca),
+    residential:material(0xd7e3ef), commercial:material(0x7da6c8,.58,.08),
+    industrial:material(0x9aa8b8), civic:material(0x7fb69d), glass:material(0x60a5c8,.3,.12),
+    park:material(0x86b99a), facility:material(0x2563eb),
+    hospital:material(0xe66b73), education:material(0x8b6bd6), transit:material(0xe3a13b),
+    waterPipe:material(0x0ea5e9,.34,.12), power:material(0xf59e0b,.38,.1),
+    drain:material(0x14b8a6,.38,.08), white:material(0xffffff)
   };
   const groups={terrain:new THREE.Group(),roads:new THREE.Group(),buildings:new THREE.Group(),
     facilities:new THREE.Group(),water:new THREE.Group(),electricity:new THREE.Group(),
@@ -73,8 +78,8 @@ import * as THREE from './vendor/three.module.js';
       const arr=[a.x,.32,a.z,b.x,.32,b.z];
       (edge.cost>12?major:segments).push(arr);
     });
-    lineSegments(groups.roads,'Simulated candidate road network',segments,mats.road.color,.75);
-    lineSegments(groups.roads,'Metropolitan connector links',major,mats.majorRoad.color,.95);
+    lineSegments(groups.roads,'Local road connections',segments,mats.road.color,.92);
+    lineSegments(groups.roads,'Primary metropolitan connectors',major,mats.majorRoad.color,1);
   }
   function addUtilities(data){
     const configs=[['Water','water',-1.8,0x168fc8],['Electricity','electricity',-1.15,0xd69a28],['Drainage','drainage',-2.55,0x139b83]];
@@ -124,7 +129,7 @@ import * as THREE from './vendor/three.module.js';
     // Locality anchors are shown without inventing building footprints.
     core.forEach(n=>{
       const p=nodePositions.get(n.id);
-      const marker=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.16,16),mats.facility);
+      const marker=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.2,20),mats.facility);
       marker.position.set(p.x,.48,p.z);marker.name='Locality anchor · '+n.id;
       marker.userData={kind:'Locality anchor',name:n.id,description:'Approximate demonstration locality coordinate; not an official boundary or surveyed centroid.'};
       groups.context.add(marker);
@@ -132,7 +137,9 @@ import * as THREE from './vendor/three.module.js';
     (data.facilities||[]).forEach(f=>{
       const p=nodePositions.get(f.locality);if(!p)return;
       const h=1.7;
-      const marker=box(groups.facilities,'Facility · '+f.name,p.x+.5,h/2+.35,p.z+.5,.85,h,.85,mats.facility,
+      const category=String(f.category||'').toLowerCase();
+      const facilityMat=category.includes('hospital')||category.includes('health')?mats.hospital:category.includes('school')||category.includes('education')?mats.education:category.includes('transport')||category.includes('transit')?mats.transit:mats.facility;
+      const marker=box(groups.facilities,'Facility · '+f.name,p.x+.5,h/2+.35,p.z+.5,.9,h,.9,facilityMat,
         {kind:f.category,name:f.name,locality:f.locality,description:'Illustrative facility point from the local academic planning dataset.'});
     });
     addUtilities(data);
@@ -161,11 +168,13 @@ import * as THREE from './vendor/three.module.js';
       const hasHeight=Number.isFinite(parsed)&&parsed>0;
       const height=hasHeight?(String(rawHeight).includes('m')?parsed:parsed*.8):.38;
       const geometry=new THREE.ExtrudeGeometry(shape,{depth:Math.max(.2,Math.min(height,12)),bevelEnabled:false});
-      const mesh=new THREE.Mesh(geometry,mats.building);
+      const category=String(properties.building||properties.category||properties.type||'').toLowerCase();
+      const buildingMat=category.includes('commercial')||category.includes('retail')||category.includes('office')?mats.commercial:category.includes('industrial')||category.includes('warehouse')?mats.industrial:category.includes('civic')||category.includes('public')||category.includes('school')||category.includes('hospital')?mats.civic:mats.residential;
+      const mesh=new THREE.Mesh(geometry,buildingMat);
       mesh.rotation.x=-Math.PI/2;mesh.position.y=.34;mesh.castShadow=true;mesh.receiveShadow=true;
       const name=properties.name||properties.building||'Supplied building footprint';
       mesh.name=String(name);
-      mesh.userData={kind:'Supplied building footprint',name:String(name),
+      mesh.userData={kind:'Supplied building footprint',name:String(name),buildingCategory:category||'Not classified',
         classification:layer.classification||'Supplied sample',
         description:hasHeight?'Footprint geometry from the supplied GIS sample. Height attribute is source-provided but should be checked against its metadata.':'Footprint geometry from the supplied GIS sample. No verified height was supplied; the small extrusion is only a visual placeholder.'};
       groups.buildings.add(mesh);added++;
