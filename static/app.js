@@ -74,10 +74,29 @@
   if(form)form.addEventListener('submit',async event=>{
     event.preventDefault();const button=$('button[type=submit]',form)||$('button',form);button.disabled=true;const original=button.innerHTML;button.textContent='Calculating…';
     const fd=new FormData(form),payload={};for(const [k,v] of fd.entries()){if(payload[k]!==undefined)payload[k]=Array.isArray(payload[k])?payload[k].concat(v):[payload[k],v];else payload[k]=v;}
-    try{const response=await fetch(form.dataset.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Analysis failed');renderResults(data,form.dataset.endpoint);$('#resultStatus').textContent='COMPLETED';toast('Analysis saved to report history.');}
+    try{const response=await fetch(form.dataset.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const data=await response.json();if(!response.ok)throw new Error(data.error||'Analysis failed');renderResults(data,form.dataset.endpoint);await renderAnalysisMap(data,form.dataset.endpoint);$('#resultStatus').textContent='COMPLETED';toast('Analysis saved to report history.');}
     catch(error){$('#resultContent').innerHTML='<div class="error-panel"><b>Analysis could not be completed</b><p>'+esc(error.message)+'</p></div>';$('#resultStatus').textContent='CHECK INPUTS';}
     finally{button.disabled=false;button.innerHTML=original;}
   });
+  async function renderAnalysisMap(result,endpoint){
+    const panel=$('#analysisMap'),base=$('#analysisBase'),overlay=$('#analysisOverlay');if(!panel||!base||!overlay)return;
+    try{
+      if(!mapData){const response=await fetch('/api/map');if(!response.ok)throw new Error('Map data unavailable');mapData=await response.json();}
+      base.replaceChildren();overlay.replaceChildren();
+      const ns='http://www.w3.org/2000/svg',make=(tag,attrs,parent)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,v));parent.appendChild(el);return el;};
+      const lons=mapData.nodes.map(n=>n.lon),lats=mapData.nodes.map(n=>n.lat),minLon=Math.min(...lons),maxLon=Math.max(...lons),minLat=Math.min(...lats),maxLat=Math.max(...lats);
+      const xy=(lon,lat)=>[35+(lon-minLon)/(maxLon-minLon)*930,25+(maxLat-lat)/(maxLat-minLat)*370];
+      make('rect',{x:0,y:0,width:1000,height:420,class:'analysis-map-land'},base);
+      mapData.roads.forEach(e=>{const a=mapData.nodes.find(n=>n.id===e.source),b=mapData.nodes.find(n=>n.id===e.target);if(!a||!b)return;const p=xy(a.lon,a.lat),q=xy(b.lon,b.lat);make('line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],class:'analysis-road'},base);});
+      mapData.nodes.filter(n=>n.core).forEach(n=>{const p=xy(n.lon,n.lat);make('circle',{cx:p[0],cy:p[1],r:2.2,class:'analysis-node'},base);});
+      const segment=(coords,cls)=>{if(!coords||coords.length<2)return;const p=coords.map(c=>xy(c[0],c[1]));make('polyline',{points:p.map(v=>v.join(',')).join(' '),class:cls},overlay);};
+      if(endpoint.includes('accessibility'))segment(result.route_coordinates,'analysis-route');
+      else if(endpoint.includes('optimization'))(result.selected_coordinates||[]).forEach(a=>segment([[a[0],a[1]],[a[2],a[3]]],'analysis-optimized'));
+      else if(endpoint.includes('conflicts'))(result.conflicts||[]).slice(0,120).forEach(c=>{segment(c.coordinates_a,'analysis-conflict');segment(c.coordinates_b,'analysis-conflict');});
+      else if(endpoint.includes('resilience')){const a=result.failed_edge_coordinates?.[0];if(a)segment([[a[0],a[1]],[a[2],a[3]]],'analysis-failed');}
+      panel.hidden=false;$('#analysisMapCaption').textContent=endpoint.includes('accessibility')?'Shortest path highlighted':endpoint.includes('optimization')?'Selected minimum-cost utility corridors highlighted':endpoint.includes('conflicts')?'Detected conflict candidate corridors highlighted':'Disabled network connection highlighted';
+    }catch(error){console.error('Analysis map preview failed:',error);panel.hidden=true;}
+  }
   function metric(label,value){return '<div class="result-metric"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
   function list(title,items){if(!items?.length)return '';return '<div class="result-block"><h3>'+esc(title)+'</h3><div class="result-list">'+items.map(x=>'<div class="result-list-item">'+esc(x[0])+'<span>'+esc(x[1])+'</span></div>').join('')+'</div></div>';}
   function renderResults(d,endpoint){let html='';
