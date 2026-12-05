@@ -2,19 +2,60 @@
 {% block title %}Reports & insights · Urban Systems{% endblock %}
 {% block breadcrumb %}Reports & insights{% endblock %}
 {% block content %}
-<div class="module-intro"><div><div class="eyebrow">DELIVERABLES / ANALYSIS LIBRARY</div><h1>Reports & insights</h1><p>Review saved runs from all four planning tools and export reproducible results.</p></div><a class="button button-secondary" href="{{ url_for('workspace') }}">← Overview</a></div>
-<div class="report-summary-grid">
-  <article class="metric-card"><span class="metric-label">SAVED ANALYSES</span><b>{{ analyses|length }}</b><small>Latest stored records</small></article>
-  <article class="metric-card"><span class="metric-label">ANALYSIS TYPES</span><b>04</b><small>Accessibility, utilities, conflicts, resilience</small></article>
-  <article class="metric-card"><span class="metric-label">EXPORT FORMATS</span><b>PDF + CSV</b><small>Individual reports and history export</small></article>
-</div>
-<div class="report-intro panel"><div><div class="eyebrow">REPORT CONTENT</div><h2>Reproducible analysis records</h2><p>Each report stores its input parameters, timestamp, algorithm outputs, calculated metrics and data-limitations note. Results remain tied to the simulated dataset used when the analysis was run.</p></div><div class="report-format"><span>PDF</span><span>CSV</span></div></div>
-<section class="panel table-panel">
+<div class="module-intro"><div><div class="eyebrow">DELIVERABLES / ANALYSIS LIBRARY</div><h1>Reports & insights</h1><p>A structured record of planning runs, comparable scenarios and export-ready findings.</p></div><a class="button button-secondary" href="{{ url_for('workspace') }}">← Overview</a></div>
+
+<section class="report-kpi-grid">
+  <article class="report-kpi panel"><span class="metric-label">SAVED ANALYSES</span><b>{{ analyses|length }}</b><small>Stored calculation records</small></article>
+  <article class="report-kpi panel"><span class="metric-label">ANALYSIS MODULES</span><b>{{ summaries|map(attribute='module')|unique|list|length }}</b><small>Accessibility, optimization, conflicts and resilience</small></article>
+  <article class="report-kpi panel"><span class="metric-label">AVAILABLE EXPORTS</span><b>PDF + CSV</b><small>Individual report and full history</small></article>
+  <article class="report-kpi panel"><span class="metric-label">LATEST RECORD</span><b>{% if analyses %}#{{ analyses[0].id }}{% else %}—{% endif %}</b><small>{% if analyses %}{{ analyses[0].created_at[:10] }}{% else %}No saved runs yet{% endif %}</small></article>
+</section>
+
+{% if summaries %}
+<section class="report-recent-section">
+  <div class="section-heading"><div><div class="eyebrow">LATEST OUTPUTS</div><h2>Recent analysis snapshots</h2></div><span class="table-sub">Most recent first</span></div>
+  <div class="report-snapshot-grid">
+    {% for item in summaries[:3] %}
+    <article class="report-snapshot panel">
+      <div class="report-snapshot-top"><span class="report-module-tag">{{ item.module }}</span><span class="table-sub">#{{ item.id }}</span></div>
+      <b>{{ item.title }}</b><small>{{ item.created_at[:16].replace('T',' ') }}</small>
+      {% if item.metrics %}
+      <div class="snapshot-metrics">{% for metric in item.metrics[:2] %}<div><span>{{ metric.label }}</span><strong>{{ metric.value }} <small>{{ metric.unit }}</small></strong></div>{% endfor %}</div>
+      {% endif %}
+      <a class="text-link" href="#analysis-history">View in history ↓</a>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="panel compare-panel">
+  <div class="compare-heading"><div><div class="eyebrow">SCENARIO REVIEW</div><h2>Compare two saved runs</h2><p>Compare outputs from the same module to see how the recorded metrics changed between scenarios.</p></div><span class="compare-icon">↔</span></div>
+  {% if analyses|length > 1 %}
+  <div class="compare-controls">
+    <label>Baseline run<select id="compareBaseline"><option value="">Select baseline…</option>{% for a in analyses %}<option value="{{ a.id }}">{{ a.module }} · #{{ a.id }} · {{ a.title }}</option>{% endfor %}</select></label>
+    <label>Scenario run<select id="compareScenario"><option value="">Select scenario…</option>{% for a in analyses %}<option value="{{ a.id }}">{{ a.module }} · #{{ a.id }} · {{ a.title }}</option>{% endfor %}</select></label>
+    <button type="button" class="button button-primary" id="compareRuns">Compare runs →</button>
+  </div>
+  <div id="compareResults" class="compare-results" aria-live="polite"><div class="compare-empty">Choose two runs from the same module to generate a side-by-side comparison.</div></div>
+  {% else %}
+  <div class="compare-empty">Save at least two analyses to unlock scenario comparison.</div>
+  {% endif %}
+</section>
+
+<section class="panel table-panel" id="analysis-history">
   <div class="panel-title-row"><div><div class="eyebrow">ANALYSIS HISTORY</div><h2>Saved reports <span class="count-pill">{{ analyses|length }}</span></h2></div><a class="button button-secondary" href="{{ url_for('reports_csv') }}">Export all CSV ↓</a></div>
   <div class="report-filters"><input id="reportSearch" type="search" placeholder="Search report title or ID…" aria-label="Search reports"><select id="reportModuleFilter" aria-label="Filter by analysis module"><option value="">All modules</option><option>Accessibility</option><option>Optimization</option><option>Conflict detection</option><option>Resilience</option></select><span id="reportCount" class="table-sub">{{ analyses|length }} records</span></div>
-  <div class="table-scroll"><table id="reportTable"><thead><tr><th>Analysis</th><th>Module</th><th>Date created</th><th>Export</th></tr></thead><tbody>{% for a in analyses %}<tr data-module="{{ a.module }}" data-search="{{ (a.title ~ ' ' ~ a.id)|lower }}"><td><b>{{ a.title }}</b><small class="table-sub">Record #{{ a.id }}</small></td><td>{{ a.module }}</td><td>{{ a.created_at[:16].replace('T',' ') }}</td><td><form method="post" action="{{ url_for('report_pdf',analysis_id=a.id) }}"><button type="submit" class="button button-small button-secondary">Download PDF ↓</button></form></td></tr>{% else %}<tr><td colspan="4" class="empty-cell">No analyses saved yet. Run a module to create your first report.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="table-scroll"><table id="reportTable"><thead><tr><th>Analysis</th><th>Module</th><th>Date created</th><th>Key result</th><th>Export</th></tr></thead><tbody>
+  {% for a in analyses %}
+  {% set s = summaries[loop.index0] %}
+  <tr data-module="{{ a.module }}" data-search="{{ (a.title ~ ' ' ~ a.id)|lower }}">
+    <td><b>{{ a.title }}</b><small class="table-sub">Record #{{ a.id }}</small></td><td><span class="report-module-tag">{{ a.module }}</span></td><td>{{ a.created_at[:16].replace('T',' ') }}</td>
+    <td>{% if s.metrics %}<b>{{ s.metrics[0].label }}:</b> {{ s.metrics[0].value }} {{ s.metrics[0].unit }}{% else %}—{% endif %}</td>
+    <td><form method="post" action="{{ url_for('report_pdf',analysis_id=a.id) }}"><button type="submit" class="button button-small button-secondary">PDF ↓</button></form></td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="empty-cell">No analyses saved yet. Run a module to create your first report.</td></tr>{% endfor %}
+  </tbody></table></div>
 </section>
-<script>
-(()=>{const q=document.getElementById('reportSearch'),m=document.getElementById('reportModuleFilter'),rows=[...document.querySelectorAll('#reportTable tbody tr[data-module]')],count=document.getElementById('reportCount');function apply(){let n=0;rows.forEach(r=>{const ok=(!m.value||r.dataset.module===m.value)&&(!q.value||r.dataset.search.includes(q.value.toLowerCase()));r.hidden=!ok;if(ok)n++;});count.textContent=n+' matching records';}q.addEventListener('input',apply);m.addEventListener('change',apply);})();
-</script>
+<script defer src="{{ url_for('static', filename='reports.js') }}"></script>
 {% endblock %}

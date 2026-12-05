@@ -260,48 +260,156 @@ def resilience_run():
     return jsonify(result)
 
 
+def report_metrics(item):
+    result = json.loads(item['result_json'])
+    module = item['module']
+    if module == 'Accessibility':
+        route = result.get('shortest', {})
+        return [
+            {'label':'Route distance','value':route.get('distance'),'unit':'km'},
+            {'label':'Estimated travel time','value':result.get('travel_minutes_estimate'),'unit':'min'},
+            {'label':'Within 8 km threshold','value':1 if result.get('within_threshold') else 0,'unit':'yes/no'}
+        ]
+    if module == 'Optimization':
+        baseline = result.get('baseline_cost_units', 0)
+        optimized = result.get('optimized_cost_units', 0)
+        return [
+            {'label':'Baseline cost','value':baseline,'unit':'units'},
+            {'label':'Optimized cost','value':optimized,'unit':'units'},
+            {'label':'Cost savings','value':result.get('savings_units', 0),'unit':'units'},
+            {'label':'Savings rate','value':round((baseline-optimized)/baseline*100,1) if baseline else 0,'unit':'%'}
+        ]
+    if module == 'Conflict detection':
+        conflicts = result.get('conflicts', [])
+        high = sum(1 for conflict in conflicts if conflict.get('severity') == 'High')
+        return [
+            {'label':'Candidate segments','value':result.get('candidate_segments',0),'unit':'segments'},
+            {'label':'Detected conflicts','value':result.get('conflict_count',len(conflicts)),'unit':'items'},
+            {'label':'High severity','value':high,'unit':'items'},
+            {'label':'Review required','value':len(conflicts)-high,'unit':'items'}
+        ]
+    if module == 'Resilience':
+        return [
+            {'label':'Flow before failure','value':result.get('flow_before',0),'unit':'capacity units'},
+            {'label':'Flow after failure','value':result.get('flow_after',0),'unit':'capacity units'},
+            {'label':'Flow reduction','value':result.get('flow_reduction',0),'unit':'capacity units'},
+            {'label':'Reduction rate','value':result.get('reduction_percent',0),'unit':'%'}
+        ]
+    return []
+
+
 @app.get('/reports')
 def reports_page():
-    return render_template('reports.html', page='reports', analyses=get_analyses(100))
+    analyses = get_analyses(100)
+    summaries = []
+    for item in analyses:
+        summaries.append({'id':item['id'],'module':item['module'],'title':item['title'],
+            'created_at':item['created_at'],'metrics':report_metrics(item)})
+    return render_template('reports.html', page='reports', analyses=analyses, summaries=summaries)
+
+
+@app.post('/api/reports/compare')
+def reports_compare():
+    data = request.get_json(silent=True) or {}
+    try:
+        baseline_id, scenario_id = int(data.get('baseline_id')), int(data.get('scenario_id'))
+    except (TypeError, ValueError):
+        return jsonify({'error':'Choose two saved analysis records to compare.'}), 400
+    if baseline_id == scenario_id:
+        return jsonify({'error':'Choose two different analysis records.'}), 400
+    baseline, scenario = get_analysis(baseline_id), get_analysis(scenario_id)
+    if not baseline or not scenario:
+        return jsonify({'error':'One or both saved analyses could not be found.'}), 404
+    if baseline['module'] != scenario['module']:
+        return jsonify({'error':'Compare runs from the same analysis module.'}), 400
+    base_metrics, next_metrics = report_metrics(baseline), report_metrics(scenario)
+    comparisons = []
+    for before, after in zip(base_metrics, next_metrics):
+        if before['label'] != after['label'] or not isinstance(before['value'], (int,float)) or not isinstance(after['value'], (int,float)):
+            continue
+        comparisons.append({'label':before['label'],'baseline':before['value'],
+            'scenario':after['value'],'change':round(after['value']-before['value'],2),'unit':before['unit']})
+    return jsonify({'module':baseline['module'],
+        'baseline':{'id':baseline_id,'title':baseline['title'],'created_at':baseline['created_at']},
+        'scenario':{'id':scenario_id,'title':scenario['title'],'created_at':scenario['created_at']},
+        'comparisons':comparisons,
+        'note':'Comparison uses saved outputs from two runs. A positive or negative change is descriptive and is not automatically an improvement; interpret it using the metric and scenario assumptions.'})
 
 
 @app.post('/reports/pdf/<int:analysis_id>')
 def report_pdf(analysis_id):
     from reportlab.lib.pagesizes import A4
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
     from reportlab.lib import colors
-    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
     from reportlab.lib.units import mm
     from xml.sax.saxutils import escape
     item = get_analysis(analysis_id)
     if not item:
         abort(404)
     inputs, result = json.loads(item['input_json']), json.loads(item['result_json'])
+    metrics = report_metrics(item)
     buffer = io.BytesIO()
-    doc = SimpleDocTemplate(buffer,pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,topMargin=18*mm,bottomMargin=18*mm)
     styles = getSampleStyleSheet()
-    story = [Paragraph('SMART CITY PLANNING',styles['Title']),
-        Paragraph('Analysis report · '+escape(item['module']),styles['Heading2']),
+    styles.add(ParagraphStyle(name='SmallNote',parent=styles['BodyText'],fontSize=8,leading=11,textColor=colors.HexColor('#586775')))
+    styles.add(ParagraphStyle(name='SectionHead',parent=styles['Heading2'],fontSize=12,leading=15,textColor=colors.HexColor('#245b83'),spaceBefore=12,spaceAfter=6))
+    doc = SimpleDocTemplate(buffer,pagesize=A4,rightMargin=18*mm,leftMargin=18*mm,topMargin=19*mm,bottomMargin=18*mm)
+    def cell(value):
+        return Paragraph(escape(str(value)),styles['BodyText'])
+    def styled_table(rows, widths=None):
+        return Table(rows,colWidths=widths,repeatRows=1,hAlign='LEFT',style=TableStyle([
+            ('BACKGROUND',(0,0),(-1,0),colors.HexColor('#eaf1f6')),
+            ('TEXTCOLOR',(0,0),(-1,0),colors.HexColor('#23394b')),
+            ('GRID',(0,0),(-1,-1),0.35,colors.HexColor('#d3dde5')),
+            ('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),7),
+            ('RIGHTPADDING',(0,0),(-1,-1),7),('TOPPADDING',(0,0),(-1,-1),6),
+            ('BOTTOMPADDING',(0,0),(-1,-1),6)]))
+    story = [
+        Paragraph('SMART CITY PLANNING',styles['Title']),
+        Paragraph('ANALYSIS REPORT  /  '+escape(item['module'].upper()),styles['SmallNote']),
         Paragraph(escape(item['title']),styles['Heading1']),
-        Paragraph('Generated '+escape(item['created_at']),styles['Normal']),Spacer(1,8)]
-    rows = [['Field','Value']]
-    for key,value in inputs.items():
-        rows.append([str(key).replace('_',' ').title(),str(value)[:220]])
-    story += [Paragraph('Analysis inputs',styles['Heading2']),Table(rows,repeatRows=1,style=TableStyle([
-        ('BACKGROUND',(0,0),(-1,0),colors.HexColor('#e9eef2')),('GRID',(0,0),(-1,-1),0.4,colors.HexColor('#cbd5df')),
-        ('VALIGN',(0,0),(-1,-1),'TOP'),('PADDING',(0,0),(-1,-1),6)])),Spacer(1,10),
-        Paragraph('Calculated results',styles['Heading2'])]
+        Paragraph('Record #'+str(item['id'])+'  ·  Generated '+escape(item['created_at']),styles['SmallNote']),
+        Spacer(1,8),
+        Paragraph('Executive summary',styles['SectionHead'])
+    ]
+    if metrics:
+        metric_rows = [[cell('MEASURE'),cell('RECORDED VALUE')]]
+        for metric in metrics:
+            value = metric['value']
+            display = ('Yes' if value == 1 else 'No') if metric['unit'] == 'yes/no' else str(value)+' '+metric['unit']
+            metric_rows.append([cell(metric['label']),cell(display)])
+        story.append(styled_table(metric_rows,[78*mm,94*mm]))
+    story += [Paragraph('Analysis inputs',styles['SectionHead'])]
+    input_rows = [[cell('PARAMETER'),cell('VALUE')]]
+    input_rows += [[cell(str(key).replace('_',' ').title()),cell(str(value)[:300])] for key,value in inputs.items()]
+    story.append(styled_table(input_rows,[62*mm,110*mm]))
+    story.append(Paragraph('Detailed outputs',styles['SectionHead']))
+    detail_rows = [[cell('OUTPUT'),cell('VALUE')]]
     for key,value in result.items():
         if key in ('analysis_id','route_coordinates','selected_coordinates'):
             continue
-        text = json.dumps(value,ensure_ascii=False) if isinstance(value,(dict,list)) else str(value)
-        story.append(Paragraph('<b>'+escape(str(key).replace('_',' ').title())+':</b> '+escape(text[:1200]),styles['BodyText']))
-        story.append(Spacer(1,4))
-    story += [Spacer(1,10),Paragraph('Data and interpretation note',styles['Heading2']),
-        Paragraph('This report uses locally bundled demonstration geography and simulated road or utility network attributes. It is an academic planning prototype, not a verified municipal asset inventory or certified engineering assessment.',styles['BodyText'])]
-    doc.build(story)
+        if isinstance(value,(dict,list)):
+            rendered = json.dumps(value,ensure_ascii=False)
+            if len(rendered) > 900:
+                rendered = rendered[:900]+'… [truncated for report readability]'
+        else:
+            rendered = str(value)
+        detail_rows.append([cell(str(key).replace('_',' ').title()),cell(rendered)])
+    story.append(styled_table(detail_rows,[62*mm,110*mm]))
+    story += [Spacer(1,10),Paragraph('Data provenance and interpretation',styles['SectionHead']),
+        Paragraph('This academic planning prototype uses locally bundled demonstration geography and simulated road or utility network attributes. The outputs reproduce the selected algorithm on the saved inputs; they are not live municipal telemetry, a verified asset inventory, a construction estimate or a certified engineering assessment. Confirm source coverage, coordinate accuracy and field conditions before operational interpretation.',styles['SmallNote'])]
+    def page_footer(canvas, document):
+        canvas.saveState()
+        canvas.setStrokeColor(colors.HexColor('#d3dde5'))
+        canvas.line(18*mm,13*mm, A4[0]-18*mm,13*mm)
+        canvas.setFont('Helvetica',7)
+        canvas.setFillColor(colors.HexColor('#657482'))
+        canvas.drawString(18*mm,8*mm,'SMART CITY PLANNER  ·  ACADEMIC DEMONSTRATOR')
+        canvas.drawRightString(A4[0]-18*mm,8*mm,'Page '+str(document.page))
+        canvas.restoreState()
+    doc.build(story,onFirstPage=page_footer,onLaterPages=page_footer)
     buffer.seek(0)
-    return send_file(buffer,mimetype='application/pdf',as_attachment=True,download_name=f'smart-city-analysis-{analysis_id}.pdf')
+    return send_file(buffer,mimetype='application/pdf',as_attachment=True,download_name='smart-city-analysis-'+str(analysis_id)+'.pdf')
 
 
 @app.get('/reports/csv')
