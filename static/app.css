@@ -405,3 +405,5 @@ body.sidebar-collapsed .nav-section-mark{display:none}
 body.sidebar-collapsed .nav-section>summary .nav-caption,body.sidebar-collapsed .nav-caret{display:none}
 body.sidebar-collapsed .nav-section .nav-list{padding-left:0}
 @media(max-width:850px){.nav-section>summary{padding:8px 7px}}
+
+@media(min-width:851px){body.sidebar-collapsed .nav-section>summary{display:none}}
