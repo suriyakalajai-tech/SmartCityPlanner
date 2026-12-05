@@ -1,58 +1,209 @@
 import * as THREE from './vendor/three.module.js';
+
 (() => {
- const host=document.getElementById('utilityModel');if(!host)return;
- const selection=document.getElementById('modelSelection');
- const scene=new THREE.Scene();scene.background=new THREE.Color(0xe3edf1);scene.fog=new THREE.Fog(0xe3edf1,32,75);
- const camera=new THREE.PerspectiveCamera(42,1,.1,180);
- let radius=25,theta=.78,phi=1.05,target=new THREE.Vector3(0,.6,0);
- let renderer;
- try{
-  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
-  renderer.outputColorSpace=THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  const host = document.getElementById('utilityModel');
+  if (!host) return;
+  const selection = document.getElementById('modelSelection');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe8f0f2);
+  scene.fog = new THREE.Fog(0xe8f0f2, 105, 190);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 320);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.replaceChildren(renderer.domElement);
- }catch(error){
-  console.error('3D viewer initialization failed:',error);
-  host.innerHTML='<div style="padding:28px;color:var(--ink);font:12px/1.6 system-ui">The 3D viewer could not start because WebGL is unavailable or blocked in this browser. Try enabling hardware acceleration or opening the page in a supported browser.</div>';
-  if(selection)selection.textContent='3D rendering unavailable in this browser.';
-  return;
- }
- scene.add(new THREE.HemisphereLight(0xf3f8ff,0x66746d,2));
- const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-12,22,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
- const fill=new THREE.DirectionalLight(0x8cc9e8,.75);fill.position.set(14,9,-12);scene.add(fill);
- const mat=(color,roughness=.82,metalness=.02)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
- const M={soil:new THREE.MeshStandardMaterial({color:0xb58d67,transparent:true,opacity:.18,depthWrite:false,roughness:.95}),side:mat(0x94704f),road:new THREE.MeshStandardMaterial({color:0x414b55,roughness:.9,transparent:true,opacity:.52,depthWrite:false}),mark:mat(0xf4f1d8),building:mat(0xd8e0e5),building2:mat(0xaebdc6),glass:mat(0x83b6ca,.3,.15),water:mat(0x168ed0,.32,.12),power:mat(0xe0a331,.45,.15),drain:mat(0x328e79,.48,.08),metal:mat(0x6b747a,.5,.2)};
- const surface=new THREE.Group(),water=new THREE.Group(),electricity=new THREE.Group(),drainage=new THREE.Group(),context=new THREE.Group();scene.add(surface,water,electricity,drainage,context);
- function box(parent,name,x,y,z,w,h,d,material){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.name=name;o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}
- function pipe(parent,name,pts,r,material){const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const o=new THREE.Mesh(new THREE.TubeGeometry(curve,64,r,12,false),material);o.name=name;o.castShadow=true;parent.add(o);return o;}
- box(context,'Soil cutaway',0,-1.15,0,26,2.3,15,M.soil);
- box(context,'Front geological section',0,-1.15,7.56,26,2.3,.08,M.side);
- for(let i=0;i<3;i++)box(context,'Geological stratum '+(i+1),0,-.55-i*.55,7.62,25.8,.035,.035,mat([0x927357,0xc2a17d,0x806b59][i]));
- box(surface,'Road carriageway',0,.12,0,26,.22,5.2,M.road);
- box(surface,'North sidewalk',0,.16,-3.35,26,.28,1.25,mat(0xb9c4c7));box(surface,'South sidewalk',0,.16,3.35,26,.28,1.25,mat(0xb9c4c7));
- for(let x=-12;x<13;x+=2.2)box(surface,'Road lane marking',x,.245,0,.95,.018,.12,M.mark);
- const buildings=[[-9,-5.2,2.2,3.2,2.7],[-4.7,-5.3,2.7,4.2,3.1],[1,-5.4,2.5,3.3,2.8],[7,-5.4,3.1,4.8,3.2],[11,-5.2,2.1,2.8,2.6],[-8,5.2,2.8,3.5,2.6],[-2.5,5.3,2.4,4.5,3],[4,5.2,3.1,3.7,2.8],[9.5,5.2,2.3,3.1,2.7]];
- buildings.forEach((b,i)=>{const [x,z,w,h,d]=b;const o=box(surface,'Building '+(i+1),x,h/2+.28,z,w,h,d,i%3===0?M.building2:M.building);o.userData={kind:'Building',description:'Conceptual building mass; not a surveyed footprint.'};for(let floor=0;floor<Math.floor(h);floor++)for(let side of [-1,1])box(surface,'Facade window',x+side*(w/2+.012),.65+floor*.85,z,w*.12,.32,.025,M.glass);});
- pipe(water,'Water main · 2.2 m assumed depth',[[-12,-.42,-1.6],[-7,-.48,-1.5],[-2,-.5,-1.25],[3,-.52,-1.15],[8,-.55,-.8],[12,-.58,-.5]],.22,M.water);
- pipe(electricity,'Electricity duct · 1.1 m assumed depth',[[-12,-.25,1.55],[-7,-.3,1.55],[-2,-.32,1.35],[3,-.34,1.25],[8,-.38,1.55],[12,-.4,1.7]],.12,M.power);
- pipe(drainage,'Drainage main · 2.8 m assumed depth',[[-12,-.92,.1],[-7,-.98,.05],[-2,-1.02,.15],[3,-1.08,.25],[8,-1.12,.4],[12,-1.16,.55]],.28,M.drain);
- for(let x=-10;x<=10;x+=5){const chamber=box(context,'Utility access chamber',x,-.05,-2.35,.68,.32,.68,M.metal);chamber.userData={kind:'Access chamber',description:'Conceptual inspection chamber connecting surface and underground service corridors.'};box(context,'Service riser',x,-.4,-1.65,.13,.85,.13,M.metal);}
- for(const x of [-11,-6,0,6,11]){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.09,.13,1.1,8),mat(0x806047));trunk.position.set(x,.75,4.7);trunk.name='Street tree trunk';surface.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(.62,12,10),mat(0x5d9675));crown.position.set(x,1.55,4.7);crown.name='Street tree canopy';surface.add(crown);}
- const groups={surface,water,electricity,drainage};
- document.querySelectorAll('[data-model-layer]').forEach(input=>input.addEventListener('change',()=>{if(groups[input.dataset.modelLayer])groups[input.dataset.modelLayer].visible=input.checked;}));
- function cameraUpdate(){phi=Math.max(.25,Math.min(1.48,phi));radius=Math.max(10,Math.min(48,radius));camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));camera.lookAt(target);}
- function reset(){theta=.78;phi=1.05;radius=25;target.set(0,.6,0);cameraUpdate();}
- document.getElementById('resetModel')?.addEventListener('click',reset);
- let pointer=null,moved=false;
- renderer.domElement.addEventListener('pointerdown',e=>{pointer={x:e.clientX,y:e.clientY,theta,phi};moved=false;renderer.domElement.setPointerCapture(e.pointerId);});
- renderer.domElement.addEventListener('pointermove',e=>{if(!pointer)return;const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;if(Math.abs(dx)+Math.abs(dy)>3)moved=true;theta=pointer.theta-dx*.006;phi=pointer.phi+dy*.005;cameraUpdate();});
- const end=()=>{pointer=null;};renderer.domElement.addEventListener('pointerup',end);renderer.domElement.addEventListener('pointercancel',end);
- renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();radius*=e.deltaY>0?1.08:.92;cameraUpdate();},{passive:false});
- const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
- renderer.domElement.addEventListener('click',e=>{if(moved)return;const r=renderer.domElement.getBoundingClientRect();mouse.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.name&&!['Road lane marking','Facade window','Street tree trunk','Street tree canopy','Soil cutaway','Front geological section','Road carriageway','North sidewalk','South sidewalk'].includes(h.object.name));if(hit&&selection)selection.textContent=(hit.object.userData.kind||hit.object.name)+': '+(hit.object.userData.description||'Conceptual infrastructure element from the local demonstration model.');});
- const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
- new ResizeObserver(resize).observe(host);window.addEventListener('resize',resize);reset();resize();
- function render(){renderer.render(scene,camera);requestAnimationFrame(render);}render();
+  renderer.domElement.setAttribute('aria-label','Interactive 3D Chennai metropolitan planning model');
+
+  scene.add(new THREE.HemisphereLight(0xf5fbff,0x78867e,2.15));
+  const sun=new THREE.DirectionalLight(0xffffff,2.0);
+  sun.position.set(-65,95,45);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+  const fill=new THREE.DirectionalLight(0x8cc9e8,.55);fill.position.set(65,35,-60);scene.add(fill);
+
+  const material=(color,roughness=.82,metalness=.02)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+  const mats={
+    terrain:material(0xd8e3d8), water:material(0x4eabc4,.4), road:material(0x697984),
+    majorRoad:material(0xc18d50), building:material(0xcbd6dc), tall:material(0x9fb4c1),
+    glass:material(0x78a9bc,.35,.1), park:material(0x83a88a), facility:material(0x327cb0),
+    waterPipe:material(0x168fc8,.4,.12), power:material(0xd69a28,.42,.1),
+    drain:material(0x139b83,.45,.08), white:material(0xffffff)
+  };
+  const groups={terrain:new THREE.Group(),roads:new THREE.Group(),buildings:new THREE.Group(),
+    facilities:new THREE.Group(),water:new THREE.Group(),electricity:new THREE.Group(),
+    drainage:new THREE.Group(),context:new THREE.Group()};
+  Object.values(groups).forEach(g=>scene.add(g));
+
+  const box=(parent,name,x,y,z,w,h,d,mat,userData={})=>{
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    mesh.name=name;mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;
+    mesh.userData=userData;parent.add(mesh);return mesh;
+  };
+  const lineSegments=(parent,name,coords,mat,opacity=1)=>{
+    if(!coords.length)return;
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(coords.flat(),3));
+    const mesh=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({color:mat.color,transparent:opacity<1,opacity}));
+    mesh.name=name;mesh.userData={kind:name,description:'Generated from the local project planning network; this is a simulated corridor, not a surveyed municipal asset.'};
+    parent.add(mesh);return mesh;
+  };
+  const lineMaterial=(color)=>new THREE.LineBasicMaterial({color,transparent:true,opacity:.9});
+
+  let city=null,projector=null,extent=1;
+  const nodePositions=new Map();
+  let radius=108,theta=.82,phi=.88,target=new THREE.Vector3(0,0,0);
+  function cameraUpdate(){
+    phi=Math.max(.18,Math.min(1.42,phi));radius=Math.max(30,Math.min(220,radius));
+    camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));
+    camera.lookAt(target);
+  }
+  function addRoadNetwork(data){
+    const segments=[],major=[];
+    data.roads.forEach((edge)=>{
+      const a=nodePositions.get(edge.source),b=nodePositions.get(edge.target);if(!a||!b)return;
+      const arr=[a.x,.32,a.z,b.x,.32,b.z];
+      (edge.cost>12?major:segments).push(arr);
+    });
+    lineSegments(groups.roads,'Simulated candidate road network',segments,mats.road.color,.75);
+    lineSegments(groups.roads,'Metropolitan connector links',major,mats.majorRoad.color,.95);
+  }
+  function addUtilities(data){
+    const configs=[['Water','water',-1.8,0x168fc8],['Electricity','electricity',-1.15,0xd69a28],['Drainage','drainage',-2.55,0x139b83]];
+    configs.forEach(([kind,key,y,color])=>{
+      const coords=[];
+      (data.utilities?.[kind]||[]).forEach(edge=>{
+        const a=nodePositions.get(edge.source),b=nodePositions.get(edge.target);if(!a||!b)return;
+        coords.push([a.x,y,a.z],[b.x,y,b.z]);
+      });
+      if(coords.length){
+        const geom=new THREE.BufferGeometry().setFromPoints(coords.map(p=>new THREE.Vector3(...p)));
+        const pipe=new THREE.LineSegments(geom,lineMaterial(color));pipe.name='Simulated '+kind+' utility corridors';
+        pipe.userData={kind:kind+' network',description:'Underground corridor layout generated from the project network graph. Vertical depth is schematic and not a surveyed engineering depth.'};
+        groups[key].add(pipe);
+      }
+    });
+  }
+  function buildCity(data){
+    const core=data.nodes.filter(n=>n.core);
+    const lats=data.nodes.map(n=>n.lat),lons=data.nodes.map(n=>n.lon);
+    const minLat=Math.min(...lats),maxLat=Math.max(...lats),minLon=Math.min(...lons),maxLon=Math.max(...lons);
+    const midLat=(minLat+maxLat)/2,midLon=(minLon+maxLon)/2;
+    const cos=Math.cos(midLat*Math.PI/180);
+    const raw=data.nodes.map(n=>({id:n.id,core:n.core,x:(n.lon-midLon)*111.32*cos,z:-(n.lat-midLat)*111.32,lat:n.lat,lon:n.lon}));
+    const maxX=Math.max(...raw.map(n=>Math.abs(n.x))),maxZ=Math.max(...raw.map(n=>Math.abs(n.z)));
+    const scale=78/Math.max(maxX,maxZ,1);
+    raw.forEach(n=>{n.x*=scale;n.z*=scale;nodePositions.set(n.id,n);});
+    extent=Math.max(maxX,maxZ)*scale;
+
+    const terrainGeo=new THREE.PlaneGeometry(extent*2.5,extent*2.5,72,72);
+    const pos=terrainGeo.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),z=pos.getY(i);
+      pos.setZ(i,Math.sin(x*.075)*.55+Math.cos(z*.06)*.38+Math.sin((x+z)*.035)*.22);
+    }
+    terrainGeo.computeVertexNormals();
+    const terrain=new THREE.Mesh(terrainGeo,mats.terrain);terrain.rotation.x=-Math.PI/2;terrain.receiveShadow=true;terrain.name='Illustrative terrain surface';
+    terrain.userData={kind:'Terrain',description:'Gentle synthetic relief for visual context only. It is not derived from a measured elevation model.'};groups.terrain.add(terrain);
+    const grid=new THREE.GridHelper(extent*2.5,32,0x9eafb3,0xc4d0d1);grid.position.y=.08;grid.material.transparent=true;grid.material.opacity=.32;groups.context.add(grid);
+
+    // Draw generated road links from the exact nodes and edges used by the analysis APIs.
+    addRoadNetwork(data);
+    // Build a stylized block fabric around named locality anchors. Buildings are conceptual masses.
+    core.forEach((n,i)=>{
+      const p=nodePositions.get(n.id);
+      const count=4+(i%4);
+      for(let j=0;j<count;j++){
+        const angle=(j/count)*Math.PI*2+(i%7)*.19;
+        const distance=1.05+(j%3)*.72;
+        const x=p.x+Math.cos(angle)*distance,z=p.z+Math.sin(angle)*distance;
+        const width=.65+(j%3)*.22,depth=.62+((i+j)%3)*.18,height=1.2+((i*7+j*11)%15)*.28;
+        const b=box(groups.buildings,'Conceptual building · '+n.id,x,height/2+.35,z,width,height,depth,
+          height>3.2?mats.tall:mats.building,{kind:'Conceptual building',locality:n.id,description:'Procedurally generated building mass near an approximate locality anchor; not a surveyed footprint or actual building height.'});
+      }
+      const marker= new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.16,16),mats.facility);
+      marker.position.set(p.x,.48,p.z);marker.name='Locality anchor · '+n.id;
+      marker.userData={kind:'Locality anchor',description:'Approximate demonstration locality coordinate; not an official boundary or surveyed centroid.'};
+      groups.context.add(marker);
+    });
+    (data.facilities||[]).forEach(f=>{
+      const p=nodePositions.get(f.locality);if(!p)return;
+      const h=1.7;
+      const marker=box(groups.facilities,'Facility · '+f.name,p.x+.5,h/2+.35,p.z+.5,.85,h,.85,mats.facility,
+        {kind:f.category,name:f.name,locality:f.locality,description:'Illustrative facility point from the local academic planning dataset.'});
+    });
+    addUtilities(data);
+    city={nodes:data.nodes.length,core:core.length,roads:data.roads.length,facilities:(data.facilities||[]).length,
+      utilities:Object.values(data.utilities||{}).reduce((sum,edges)=>sum+edges.length,0)};
+    const put=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+    put('modelLocalities',city.core);put('modelNodes',city.nodes);put('modelRoads',city.roads);put('modelFacilities',city.facilities);
+    put('modelUtilitySegments',city.utilities);
+    target.set(0,0,0);radius=Math.max(72,extent*1.65);cameraUpdate();
+    setLayerState();
+  }
+
+  function setLayerState(){
+    document.querySelectorAll('[data-model-layer]').forEach(input=>{
+      const group=groups[input.dataset.modelLayer];if(group)group.visible=input.checked;
+    });
+  }
+  document.querySelectorAll('[data-model-layer]').forEach(input=>input.addEventListener('change',setLayerState));
+  document.querySelectorAll('[data-model-view]').forEach(button=>button.addEventListener('click',()=>{
+    const view=button.dataset.modelView;
+    document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b===button));
+    if(view==='surface'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['terrain','roads','buildings','facilities','context'].includes(x.dataset.modelLayer));}
+    else if(view==='underground'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['terrain','roads','water','electricity','drainage','context'].includes(x.dataset.modelLayer));}
+    else {document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=true);}
+    setLayerState();
+  }));
+  document.getElementById('resetModel')?.addEventListener('click',()=>{
+    theta=.82;phi=.88;radius=Math.max(72,extent*1.65);target.set(0,0,0);cameraUpdate();
+  });
+
+  let pointer=null,moved=false;
+  renderer.domElement.addEventListener('pointerdown',e=>{
+    pointer={x:e.clientX,y:e.clientY,theta,phi};moved=false;renderer.domElement.setPointerCapture(e.pointerId);
+  });
+  renderer.domElement.addEventListener('pointermove',e=>{
+    if(!pointer)return;const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
+    if(Math.abs(dx)+Math.abs(dy)>3)moved=true;theta=pointer.theta-dx*.006;phi=pointer.phi+dy*.005;cameraUpdate();
+  });
+  const end=()=>{pointer=null;};
+  renderer.domElement.addEventListener('pointerup',end);renderer.domElement.addEventListener('pointercancel',end);
+  renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();radius*=e.deltaY>0?1.08:.92;cameraUpdate();},{passive:false});
+
+  const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+  renderer.domElement.addEventListener('click',e=>{
+    if(moved)return;
+    const r=renderer.domElement.getBoundingClientRect();
+    mouse.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+    ray.setFromCamera(mouse,camera);
+    const targets=Object.values(groups).filter(g=>g.visible);
+    const hit=ray.intersectObjects(targets,true).find(h=>h.object.userData?.kind||h.object.userData?.description);
+    if(hit&&selection){
+      const d=hit.object.userData;selection.innerHTML='<b>'+String(d.name||d.kind||hit.object.name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><p>'+String(d.description||'Project demonstration geometry.').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</p>';
+    }
+  });
+
+  async function init(){
+    try{
+      const response=await fetch('/api/map');
+      if(!response.ok)throw new Error('Local planning API returned '+response.status);
+      const data=await response.json();
+      if(!Array.isArray(data.nodes)||!Array.isArray(data.roads))throw new Error('Planning data is incomplete.');
+      buildCity(data);
+      const status=document.getElementById('modelDataStatus');
+      if(status)status.textContent='Loaded from the same local node and network dataset used by the analysis modules. Geometry and building masses are illustrative.';
+    }catch(error){
+      console.error('3D city model failed:',error);
+      if(selection)selection.textContent='3D model could not load the project dataset: '+error.message;
+    }
+  }
+  const resize=()=>{
+    const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  };
+  if('ResizeObserver'in window)new ResizeObserver(resize).observe(host);
+  window.addEventListener('resize',resize);resize();cameraUpdate();
+  function render(){renderer.render(scene,camera);requestAnimationFrame(render);}
+  render();init();
 })();
