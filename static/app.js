@@ -178,11 +178,30 @@
   }
   function metric(label,value){return '<div class="result-metric"><span>'+esc(label)+'</span><b>'+esc(value)+'</b></div>';}
   function list(title,items,emptyMessage='No matching records were returned.'){return '<div class="result-block"><h3>'+esc(title)+'</h3>'+(items?.length?'<div class="result-list">'+items.map(x=>'<div class="result-list-item">'+esc(x[0])+'<span>'+esc(x[1])+'</span></div>').join('')+'</div>':'<p class="result-empty">'+esc(emptyMessage)+'</p>')+'</div>';}
+  function visualBars(title,items){
+    const max=Math.max(1,...items.map(x=>Number(x.value)||0));
+    return '<div class="result-visual"><div class="result-visual-title">'+esc(title)+'</div>'+items.map(x=>{
+      const value=Math.max(0,Number(x.value)||0),width=Math.max(value>0?2:0,Math.min(100,value/max*100));
+      return '<div class="result-bar-row"><div><span>'+esc(x.label)+'</span><b>'+esc(x.display??value)+'</b></div><div class="result-bar-track"><i class="'+esc(x.kind||'')+'" style="width:'+width.toFixed(1)+'%"></i></div></div>';
+    }).join('')+'</div>';
+  }
+  function routeStrip(path){
+    return '<div class="result-visual"><div class="result-visual-title">Route sequence · '+path.length+' stops</div><div class="route-strip">'+path.map((name,i)=>'<span class="route-step"><i>'+ (i+1) +'</i>'+esc(name)+'</span>').join('<b class="route-arrow">→</b>')+'</div></div>';
+  }
   function renderResults(d,endpoint){let html='';
-    if(endpoint.includes('accessibility'))html='<div class="result-grid">'+metric('Shortest route',d.shortest.distance+' km')+metric('Estimated time',d.travel_minutes_estimate+' min')+metric('Within 8 km threshold',d.within_threshold?'Yes':'No')+'</div>'+list('Shortest path',d.shortest.path.map((x,i)=>['Stop '+(i+1),x]))+(d.alternative?list('Alternative route',[['Path',d.alternative.path.join(' → ')],['Distance',d.alternative.distance+' km']]):list('Alternative route',[],'No distinct alternative route was found.'));
-    else if(endpoint.includes('optimization'))html='<div class="result-grid">'+metric('Baseline cost',d.baseline_cost_units)+metric('Optimized cost',d.optimized_cost_units)+metric('Cost reduction',d.savings_units)+'</div>'+list('Selected MST connections',d.selected.map(e=>[e.source+' — '+e.target,e.cost+' units']));
-    else if(endpoint.includes('conflicts'))html='<div class="result-grid">'+metric('Candidate segments',d.candidate_segments)+metric('Detected conflicts',d.conflict_count)+metric('Clearance threshold',d.clearance_m+' m')+'</div>'+list('Conflict details',d.conflicts.map(x=>[x.utility_a+' '+x.edge_a+' / '+x.utility_b+' '+x.edge_b,x.type+' · '+x.distance_m+' m']),'No conflicts detected at this clearance. Zero is a valid checked result.');
-    else html='<div class="result-grid">'+metric('Flow before failure',d.flow_before)+metric('Flow after failure',d.flow_after)+metric('Flow reduction',d.reduction_percent+'%')+'</div>'+list('Failure details',[['Disabled connection',d.failed_edge],['Network components',d.component_count],['Affected sink component',(d.affected_component||[]).join(', ')||'None reported']]);
+    if(endpoint.includes('accessibility')){
+      const path=d.shortest?.path||[];
+      html='<div class="result-grid">'+metric('Shortest route',d.shortest.distance+' km')+metric('Estimated time',d.travel_minutes_estimate+' min')+metric('Within 8 km threshold',d.within_threshold?'Yes':'No')+'</div>'+routeStrip(path)+list('Alternative route',d.alternative?[['Path',d.alternative.path.join(' → ')],['Distance',d.alternative.distance+' km']]:[],'No distinct alternative route was found.');
+    }else if(endpoint.includes('optimization')){
+      const baseline=Number(d.baseline_cost_units)||0,optimized=Number(d.optimized_cost_units)||0;
+      html='<div class="result-grid">'+metric('Baseline cost',d.baseline_cost_units)+metric('Optimized cost',d.optimized_cost_units)+metric('Cost reduction',d.savings_units)+'</div>'+visualBars('Candidate design vs optimized network',[{label:'Baseline candidate',value:baseline,display:baseline+' units',kind:'baseline'},{label:'Optimized connection set',value:optimized,display:optimized+' units',kind:'optimized'}])+list('Selected MST connections',(d.selected||[]).slice(0,30).map(e=>[e.source+' — '+e.target,e.cost+' units']));
+    }else if(endpoint.includes('conflicts')){
+      const high=(d.conflicts||[]).filter(x=>x.severity==='High').length,review=(d.conflicts||[]).filter(x=>x.severity!=='High').length;
+      html='<div class="result-grid">'+metric('Candidate segments',d.candidate_segments)+metric('Detected conflicts',d.conflict_count)+metric('Clearance threshold',d.clearance_m+' m')+'</div>'+visualBars('Screening results',[{label:'High severity',value:high,display:high,kind:'high'},{label:'Review required',value:review,display:review,kind:'review'}])+list('Conflict details',(d.conflicts||[]).slice(0,40).map(x=>[x.utility_a+' '+x.edge_a+' / '+x.utility_b+' '+x.edge_b,x.severity+' · '+x.distance_m+' m']),'No conflicts detected at this clearance. Zero is a valid checked result.');
+    }else{
+      const before=Number(d.flow_before)||0,after=Number(d.flow_after)||0;
+      html='<div class="result-grid">'+metric('Flow before failure',d.flow_before)+metric('Flow after failure',d.flow_after)+metric('Flow reduction',d.reduction_percent+'%')+'</div>'+visualBars('Network capacity comparison',[{label:'Before selected link failure',value:before,display:before,kind:'baseline'},{label:'After selected link failure',value:after,display:after,kind:'high'}])+list('Failure details',[['Disabled connection',d.failed_edge],['Network components',d.component_count],['Affected sink component',(d.affected_component||[]).join(', ')||'None reported']]);
+    }
     html+='<div class="result-note">0 means the analysis ran and found none; an em dash means a value is unavailable. '+esc(d.note||'Results use local demonstration data.')+'</div><div class="result-actions"><a class="button button-secondary" href="/reports">Open report generator →</a></div>';$('#resultContent').innerHTML=html;
   }
 })();
