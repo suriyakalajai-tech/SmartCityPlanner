@@ -33,7 +33,6 @@ def test_optimization_returns_component_diagnostics():
     result = response.get_json()
     assert result['selected_edges'] <= len(NODES) - 1
     assert result['component_count'] >= 1
-    assert len(result['failed_edge_coordinates'][0]) == 4
     assert result['is_spanning_tree'] == (result['component_count'] == 1 and result['selected_edges'] == len(NODES)-1)
 
 
@@ -59,6 +58,7 @@ def test_resilience_failure_simulation_returns_flow_and_components():
     result = response.get_json()
     assert result['flow_before'] >= result['flow_after'] >= 0
     assert result['component_count'] >= 1
+    assert len(result['failed_edge_coordinates'][0]) == 4
 
 
 def test_invalid_module_inputs_return_client_errors():
