@@ -7,7 +7,7 @@ A GIS-first local-data planning demonstrator for urban accessibility, multi-util
 - Searchable locality anchors, map pan/zoom, selectable features and toggleable road, facility and utility layers.
 - Separate pages for accessibility, utility optimization, conflict analysis, resilience, reports and the 3D viewer.
 - Responsive light/dark interface with a restrained engineering-oriented visual system.
-- No external map tiles, geocoding, analytics or live-data API dependency.
+- Real OpenStreetMap basemap tiles via Leaflet (requires internet); all planning overlays and simulation calculations are generated locally and do not depend on live municipal APIs.
 - Three.js is bundled locally for the 3D viewer and is distributed under its MIT licence.
 
 ## Expanded Chennai Metropolitan Area demonstration
@@ -19,6 +19,12 @@ The official expanded Chennai Metropolitan Area is reported as **5,904 km²** an
 - [CMRL Phase II EIA report](https://wcag.chennaimetrorail.org/wp-content/uploads/2024/07/08.-Updated-Environmental-Impact-Assessment-Report-for-CMRL-Phase-II-Balance-Corridor-5.pdf)
 
 **Data limitations:** locality coordinates are approximate geographic anchors. Generated sector nodes, candidate road links, facility locations, utility alignments, capacities, depths and costs are simulated for academic demonstration. They are not official ward boundaries, a surveyed road network, verified municipal assets or an engineering design. The map is locally rendered and does not depend on live map services.
+
+## Interface structure
+- City overview with dataset metrics and recent analysis history.
+- Geographic explorer with feature inspection and independently toggleable planning layers.
+- Consistent four-step analysis navigation and parameter/result workflow.
+- Dedicated 3D infrastructure studio and searchable report library.
 
 ## Modules
 1. **Accessibility:** Dijkstra shortest route and an edge-avoidance alternative route, with a route preview.
@@ -45,7 +51,7 @@ Open http://127.0.0.1:5000.
 pip install -r requirements.txt pytest
 pytest -q
 ```
-The test suite covers graph algorithms, map dataset shape, the four analysis APIs, conflict clearance units and report exports.
+The automated suite covers graph algorithms, map dataset integrity, every named-locality-to-facility accessibility pairing, all three utility optimization types, every two-utility and three-utility conflict combination, cross-metropolitan resilience cases, input validation, and PDF/CSV exports for all four modules.
 
 ## Render
 The included `render.yaml` describes a free Python web service in Singapore. Its SQLite data directory is temporary on the free service, so analysis history can reset after instance replacement or redeploy. Persistent disk storage requires a paid Render service; review current pricing before choosing it.
