@@ -294,9 +294,9 @@ import * as THREE from './vendor/three.module.js';
     importedRoot.position.set(0,0,0);importedRoot.updateMatrixWorld(true);
     importedBounds=new THREE.Box3().setFromObject(importedRoot);
     if(importedBounds.isEmpty())throw new Error('The GLB did not contain any supported triangle meshes.');
-    importedLoaded=true;importedRoot.visible=true;
-    Object.entries(groups).forEach(([key,g])=>{g.visible=key==='context';});
+    importedLoaded=true;
     document.querySelectorAll('[data-import-layer]').forEach(input=>{input.disabled=false;const group=importedGroups[input.dataset.importLayer];if(group)group.visible=input.checked;});
+    activateImportedBase(false);
     const button=document.getElementById('importedSceneButton');if(button)button.disabled=false;
     document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b.dataset.modelView==='imported'));
     fitImportedModel();
@@ -316,45 +316,130 @@ import * as THREE from './vendor/three.module.js';
     radius=Math.max(5,span*1.35/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))));
     theta=.72;phi=.92;cameraUpdate();
   }
+  const MODEL_DB='smartcityplanner-model-cache';
+  const MODEL_STORE='models';
+  function openModelStore(){
+    return new Promise((resolve,reject)=>{
+      if(!('indexedDB'in window)){reject(new Error('Browser storage is unavailable.'));return;}
+      const request=indexedDB.open(MODEL_DB,1);
+      request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(MODEL_STORE))request.result.createObjectStore(MODEL_STORE);};
+      request.onsuccess=()=>resolve(request.result);
+      request.onerror=()=>reject(request.error||new Error('Could not open browser model storage.'));
+    });
+  }
+  async function saveModelInBrowser(buffer,fileName){
+    const db=await openModelStore();
+    try{
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction(MODEL_STORE,'readwrite');
+        tx.objectStore(MODEL_STORE).put({buffer,fileName,savedAt:new Date().toISOString()},'chennai-main-model');
+        tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Could not save the model.'));
+        tx.onabort=()=>reject(tx.error||new Error('Model storage was interrupted.'));
+      });
+    }finally{db.close();}
+  }
+  async function readModelFromBrowser(){
+    const db=await openModelStore();
+    try{
+      return await new Promise((resolve,reject)=>{
+        const request=db.transaction(MODEL_STORE,'readonly').objectStore(MODEL_STORE).get('chennai-main-model');
+        request.onsuccess=()=>resolve(request.result||null);
+        request.onerror=()=>reject(request.error||new Error('Could not read the saved model.'));
+      });
+    }finally{db.close();}
+  }
+  function activateImportedBase(fit=true){
+    if(!importedLoaded)return;
+    importedRoot.visible=true;
+    const overlayKeys=['roads','facilities','water','electricity','drainage','context'];
+    document.querySelectorAll('[data-model-layer]').forEach(input=>{
+      const key=input.dataset.modelLayer,allowed=overlayKeys.includes(key);
+      input.disabled=!allowed;
+      const group=groups[key];if(group)group.visible=allowed&&input.checked;
+    });
+    document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b.dataset.modelView==='imported'));
+    const status=document.getElementById('modelSceneStatus');if(status)status.textContent='CHENNAI SOURCE MAP · PROJECT OVERLAYS';
+    if(fit)fitImportedModel();
+  }
   async function loadBundledChennaiModel(){
     const status=document.getElementById('modelLoadStatus');
-    if(status)status.textContent='Loading Chennai source model automatically…';
+    if(status)status.textContent='Checking for a bundled Chennai model…';
     try{
       const response=await fetch('/static/models/chennai.glb.gz',{cache:'force-cache'});
-      if(!response.ok)throw new Error('The bundled model asset is not on the server yet (HTTP '+response.status+').');
-      if(!('DecompressionStream'in window))throw new Error('This browser cannot decompress the bundled model. Use the Replace model control.');
+      if(!response.ok)throw new Error('No bundled model asset is installed.');
+      if(!('DecompressionStream'in window))throw new Error('This browser cannot decompress the bundled model.');
       const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
       const buffer=await new Response(stream).arrayBuffer();
       loadImportedGlb(buffer,'Chennai source model · bundled');
+      return true;
     }catch(error){
-      console.warn('Automatic Chennai model load:',error);
-      if(status)status.textContent='Automatic model asset not found yet · use Replace model or add static/models/chennai.glb.gz';
-      const heading=document.getElementById('importedLayersStatus');if(heading)heading.textContent='Model asset not yet bundled';
+      console.info('No bundled Chennai model available:',error.message);
+      return false;
+    }
+  }
+  async function restoreSavedChennaiModel(){
+    try{
+      const saved=await readModelFromBrowser();
+      if(!saved?.buffer)return false;
+      loadImportedGlb(saved.buffer,saved.fileName||'Chennai source model · saved in this browser');
+      const status=document.getElementById('modelLoadStatus');
+      if(status)status.textContent='Main Chennai map restored from this browser · no re-upload needed';
+      const note=document.getElementById('modelDataStatus');
+      if(note)note.textContent='Your Chennai GLB was restored from this browser’s local storage. Project roads, facilities and proposed utility corridors are displayed as overlays. The file is stored only in this browser profile and is not synced to other devices.';
+      return true;
+    }catch(error){
+      console.warn('Saved Chennai model could not be restored:',error);
+      return false;
     }
   }
   document.getElementById('glbModelFile')?.addEventListener('change',async e=>{
     const file=e.target.files?.[0];if(!file)return;
-    const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Loading '+file.name+'…';
-    try{loadImportedGlb(await file.arrayBuffer(),file.name);}
-    catch(error){console.error('GLB import failed',error);if(loadStatus)loadStatus.textContent='Could not load model: '+error.message;}
+    const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Loading and validating '+file.name+'…';
+    try{
+      const buffer=await file.arrayBuffer();
+      loadImportedGlb(buffer,file.name);
+      try{
+        await saveModelInBrowser(buffer,file.name);
+        if(loadStatus)loadStatus.textContent='Main Chennai map loaded and saved in this browser · future visits will restore it automatically';
+      }catch(storageError){
+        console.warn('Model loaded but browser storage failed:',storageError);
+        if(loadStatus)loadStatus.textContent='Model loaded for this visit, but browser storage failed: '+storageError.message;
+      }
+    }catch(error){console.error('GLB import failed',error);if(loadStatus)loadStatus.textContent='Could not load model: '+error.message;}
+    finally{e.target.value='';}
   });
   document.querySelectorAll('[data-import-layer]').forEach(input=>input.addEventListener('change',()=>{const g=importedGroups[input.dataset.importLayer];if(g)g.visible=input.checked;}));
 
   function setLayerState(){
+    const overlayKeys=['roads','facilities','water','electricity','drainage','context'];
     document.querySelectorAll('[data-model-layer]').forEach(input=>{
-      const group=groups[input.dataset.modelLayer];if(group)group.visible=input.checked;
+      const key=input.dataset.modelLayer,group=groups[key];
+      if(group)group.visible=input.checked&&(!importedLoaded||!importedRoot.visible||overlayKeys.includes(key));
     });
   }
   document.querySelectorAll('[data-model-layer]').forEach(input=>input.addEventListener('change',setLayerState));
   document.querySelectorAll('[data-model-view]').forEach(button=>button.addEventListener('click',()=>{
     const view=button.dataset.modelView;
     document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b===button));
-    if(view==='imported'&&importedLoaded){importedRoot.visible=true;Object.entries(groups).forEach(([key,g])=>{g.visible=key==='context';});fitImportedModel();const status=document.getElementById('modelSceneStatus');if(status)status.textContent='CHENNAI SOURCE MODEL · GEOREFERENCED';return;}
+    if(importedLoaded){
+      importedRoot.visible=true;
+      const selected=view==='surface'?['roads','facilities','context']:
+        view==='underground'?['roads','water','electricity','drainage','context']:
+        ['roads','facilities','water','electricity','drainage','context'];
+      document.querySelectorAll('[data-model-layer]').forEach(x=>{x.checked=selected.includes(x.dataset.modelLayer);});
+      if(view==='surface')document.querySelectorAll('[data-import-layer]').forEach(x=>{x.checked=['terrain','buildings','water','roads','environment','recreation','facilities'].includes(x.dataset.importLayer);});
+      else if(view==='underground')document.querySelectorAll('[data-import-layer]').forEach(x=>{x.checked=['terrain','roads','water','rail','utilities'].includes(x.dataset.importLayer);});
+      else document.querySelectorAll('[data-import-layer]').forEach(x=>{x.checked=true;});
+      document.querySelectorAll('[data-import-layer]').forEach(x=>{const group=importedGroups[x.dataset.importLayer];if(group)group.visible=x.checked;});
+      activateImportedBase(true);
+      return;
+    }
     importedRoot.visible=false;Object.values(groups).forEach(g=>g.visible=true);
     if(view==='surface'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['terrain','roads','buildings','facilities','context'].includes(x.dataset.modelLayer));}
     else if(view==='underground'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['roads','water','electricity','drainage','context'].includes(x.dataset.modelLayer));}
     else {document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=true);}
     const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='PROJECT SIMULATION · APPROXIMATE GEOMETRY';
+    document.querySelectorAll('[data-model-layer]').forEach(x=>x.disabled=false);
     setLayerState();
   }));
   document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{const factor=Number(e.target.value);if(terrainGeometry&&terrainBaseHeights){const p=terrainGeometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();}if(importedLoaded){importedRoot.scale.y=factor;fitImportedModel();}const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
@@ -397,8 +482,15 @@ import * as THREE from './vendor/three.module.js';
       const initialStatus=document.getElementById('modelLoadStatus');if(initialStatus)initialStatus.textContent='Project simulation ready · loading Chennai source model';
       try{const geoResponse=await fetch('/api/demo-layers');if(geoResponse.ok){const geo=await geoResponse.json();addSuppliedBuildings(geo.layers?.buildings);}}catch(e){console.warn('Supplied building footprints unavailable',e);}
       try{const selected=JSON.parse(localStorage.getItem('smartcity-selected-feature')||'null');const key=selected?.locality||selected?.name;const p=nodePositions.get(key);if(p){target.set(p.x,0,p.z);radius=Math.max(18,extent*.42);cameraUpdate();if(selection)selection.innerHTML='<b>'+String(selected.name||key).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))+'</b><p>Map selection synchronised. Coordinates and attributes remain subject to the selected feature classification.</p>';}}catch(e){}
-      const status=document.getElementById('modelDataStatus');
-      if(status)status.textContent='Project simulation loaded. Use “Load Chennai GLB” to inspect the separate source model; its geographic registration is not provided.';
+      const restored=await restoreSavedChennaiModel();
+      if(!restored){
+        const bundled=await loadBundledChennaiModel();
+        if(!bundled){
+          const status=document.getElementById('modelDataStatus');
+          if(status)status.textContent='Upload your Chennai GLB once using “Upload Chennai model”. It will be saved in this browser and automatically restored on future visits. The GLB geographic bounds are used to position the project overlays.';
+          const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Waiting for your first Chennai model upload';
+        }
+      }
     }catch(error){
       console.error('3D city model failed:',error);
       if(selection)selection.textContent='3D model could not load the project dataset: '+error.message;
