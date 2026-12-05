@@ -21,6 +21,7 @@
       <a class="nav-link {{ 'active' if page=='workspace' else '' }}" href="{{ url_for('workspace') }}"><span class="nav-icon">▦</span>Overview</a>
       <a class="nav-link {{ 'active' if page=='explorer' else '' }}" href="{{ url_for('workspace') }}#geographic-explorer"><span class="nav-icon">◎</span>Geographic explorer</a>
       <a class="nav-link {{ 'active' if page=='data-centre' else '' }}" href="{{ url_for('data_centre_page') }}"><span class="nav-icon">▤</span>Data centre</a>
+      <a class="nav-link {{ 'active' if page=='planning-tools' else '' }}" href="{{ url_for('planning.planning_tools_page') }}"><span class="nav-icon">⌖</span>Integrated planning tools</a>
     </nav>
     <div class="nav-caption">NETWORK ANALYSIS</div>
     <nav class="nav-list">

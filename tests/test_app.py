@@ -121,3 +121,31 @@ def test_data_centre_and_dataset_catalogue_use_bundled_manifest():
                for item in payload['datasets'])
     assert all('source' in item and 'validation' in item and 'record_count' in item
                for item in payload['datasets'])
+
+
+def test_integrated_planning_tools_spatial_query_coverage_and_scenarios():
+    client = app.test_client()
+    page = client.get('/planning-tools')
+    assert page.status_code == 200
+    assert b'URBAN SERVICE COVERAGE' in page.data
+    query = client.post('/api/planning/spatial-query', json={'lat': 13.0012, 'lon': 80.2565, 'radius_km': 5})
+    assert query.status_code == 200
+    assert query.get_json()['radius_km'] == 5
+    coverage = client.post('/api/planning/facility-coverage', json={'category': 'All', 'threshold_km': 5})
+    assert coverage.status_code == 200
+    assert coverage.get_json()['locality_count'] > 0
+    saved = client.post('/api/planning/scenarios', json={'name': 'Test scenario', 'config': {'notes': 'unit test'}})
+    assert saved.status_code == 201
+    scenario_id = saved.get_json()['id']
+    listed = client.get('/api/planning/scenarios').get_json()['scenarios']
+    assert any(item['id'] == scenario_id for item in listed)
+    assert client.delete(f'/api/planning/scenarios/{scenario_id}').status_code == 200
+
+
+def test_integrated_planning_tools_validate_inputs_and_feature_scenario():
+    client = app.test_client()
+    assert client.post('/api/planning/spatial-query', json={'lat': 999, 'lon': 0, 'radius_km': 2}).status_code == 400
+    assert client.post('/api/planning/facility-coverage', json={'category': 'Hospital', 'threshold_km': 0}).status_code == 400
+    feature = client.post('/api/planning/feature-scenario', json={'feature': {'name': 'Tambaram', 'type': 'Locality', 'lat': 12.9249, 'lon': 80.1}})
+    assert feature.status_code == 201
+    assert feature.get_json()['config']['selected_feature']['name'] == 'Tambaram'

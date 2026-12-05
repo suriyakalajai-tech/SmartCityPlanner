@@ -42,7 +42,7 @@
     const source=item.source||'Not recorded in feature metadata';
     const actions='<div class="feature-actions"><button type="button" data-feature-action="view">View on map</button><button type="button" data-feature-action="nearby">Find nearby facilities</button>'+
       (item.type==='Locality'?'<button type="button" data-feature-action="access">Analyse accessibility</button>':'')+
-      '<button type="button" data-feature-action="related">View related infrastructure</button></div>';
+      '<button type="button" data-feature-action="scenario">Include in planning scenario</button><button type="button" data-feature-action="related">View related infrastructure</button></div>';
     box.innerHTML='<div class="feature-name-block"><span class="eyebrow">'+esc(item.type)+'</span><h4>'+esc(item.name||'Unnamed feature')+'</h4><div class="feature-provenance"><span>'+esc(provenance)+'</span><span>Source · '+esc(source)+'</span></div></div>'+
       '<div class="feature-attributes">'+rows.map(([k,v])=>'<div class="detail-row"><span>'+esc(k)+'</span><b>'+esc(v??'Not available')+'</b></div>').join('')+'</div>'+actions+
       '<p class="feature-footnote">Illustrative academic planning data. Missing source attributes are shown as Not available; simulated values are identified explicitly.</p>';
@@ -52,8 +52,16 @@
     if(!selectedFeature)return;
     const item=selectedFeature,box=$('#featureInspector');
     if(action==='view'){
+      try{localStorage.setItem('smartcity-selected-feature',JSON.stringify({name:item.name,type:item.type,kind:item.kind,lat:item.lat,lon:item.lon,locality:item.locality,properties:item.properties||{}}));}catch(e){}
       if(item.layer?.getBounds?.().isValid?.())leafletMap.fitBounds(item.layer.getBounds().pad(.35),{maxZoom:15});
       else if(item.lat!==undefined&&item.lon!==undefined)leafletMap.flyTo([item.lat,item.lon],14,{duration:.7});
+      toast('Feature selection shared with the 3D studio.');
+      return;
+    }
+    if(action==='scenario'){
+      fetch('/api/planning/feature-scenario',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({feature:{name:item.name,type:item.type,kind:item.kind,lat:item.lat,lon:item.lon,locality:item.locality,properties:item.properties||{},classification:item.classification||'Not specified',source:item.source||'Not recorded'}})})
+        .then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not save feature');toast('Added to planning scenarios as #'+d.id+'.');})
+        .catch(e=>toast(e.message));
       return;
     }
     if(action==='access'){
