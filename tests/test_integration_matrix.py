@@ -99,3 +99,18 @@ def test_map_dataset_has_unique_ids_and_valid_geographic_values(client):
     assert all(edge["source"] in set(ids) and edge["target"] in set(ids)
                for edge in data["roads"])
     assert all(facility["locality"] in set(ids) for facility in data["facilities"])
+
+
+def test_conflict_validation_rejects_incomplete_or_invalid_inputs(client):
+    assert client.post("/api/conflicts", json={
+        "clearance": 1.5, "utilities": ["Water"]
+    }).status_code == 400
+    assert client.post("/api/conflicts", json={
+        "clearance": 0, "utilities": ["Water", "Electricity"]
+    }).status_code == 400
+    assert client.post("/api/conflicts", json={
+        "clearance": "not-a-number", "utilities": ["Water", "Electricity"]
+    }).status_code == 400
+    assert client.post("/api/conflicts", json={
+        "clearance": 1.5, "utilities": ["Water", "Gas"]
+    }).status_code == 400
