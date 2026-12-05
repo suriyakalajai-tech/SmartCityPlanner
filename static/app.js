@@ -7,6 +7,8 @@
   if(savedTheme)document.documentElement.dataset.theme=savedTheme;
   $('#themeToggle')?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;localStorage.setItem('smartcity-theme',next);window.drawCityMap?.();});
   $('#menuToggle')?.addEventListener('click',()=>$('#sidebar')?.classList.toggle('open'));
+  $('#sidebarCollapse')?.addEventListener('click',()=>{document.body.classList.toggle('sidebar-collapsed');const collapsed=document.body.classList.contains('sidebar-collapsed');$('#sidebarCollapse').textContent=collapsed?'⇥':'⇤';$('#sidebarCollapse').setAttribute('aria-label',collapsed?'Expand navigation':'Collapse navigation');localStorage.setItem('smartcity-sidebar-collapsed',collapsed?'1':'0');});
+  if(localStorage.getItem('smartcity-sidebar-collapsed')==='1')document.body.classList.add('sidebar-collapsed');
 
   let mapData=null,realGeoData=null,demoLayersData=null,leafletMap=null,selectedNode=null,selectedFeature=null,leafletLayers={};
   const featureFieldSets={
