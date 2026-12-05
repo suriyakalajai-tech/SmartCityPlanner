@@ -13,10 +13,12 @@ from algorithms import dijkstra, alternative_path, kruskal, connected_components
 from database import init_db, save_analysis, get_analyses, get_analysis
 from real_geodata import load_real_geodata, road_graph as real_road_graph, nearest_road_node
 from spatial_analysis import detect_line_conflicts
+from planning_tools import planning as planning_blueprint
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 2 * 1024 * 1024
 init_db()
+app.register_blueprint(planning_blueprint)
 
 # Geographically anchored demonstration localities. All network links, capacities,
 # utility alignments and depths below are simulated, not surveyed municipal assets.
