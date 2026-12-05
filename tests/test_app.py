@@ -33,6 +33,7 @@ def test_optimization_returns_component_diagnostics():
     result = response.get_json()
     assert result['selected_edges'] <= len(NODES) - 1
     assert result['component_count'] >= 1
+    assert len(result['failed_edge_coordinates'][0]) == 4
     assert result['is_spanning_tree'] == (result['component_count'] == 1 and result['selected_edges'] == len(NODES)-1)
 
 
@@ -46,6 +47,7 @@ def test_conflict_clearance_is_consistently_reported_in_metres():
     assert result['clearance_m'] == 1.5
     assert result['conflict_count'] == len(result['conflicts'])
     assert all(0 <= item['distance_m'] < 1.5 for item in result['conflicts'])
+    assert all(len(item['coordinates_a']) == 2 and len(item['coordinates_b']) == 2 for item in result['conflicts'])
 
 
 def test_resilience_failure_simulation_returns_flow_and_components():
@@ -64,3 +66,17 @@ def test_invalid_module_inputs_return_client_errors():
     assert client.post('/api/accessibility', json={'origin': 'Unknown', 'facility': 'F1'}).status_code == 400
     assert client.post('/api/optimization', json={'utility': 'Gas'}).status_code == 400
     assert client.post('/api/resilience', json={'utility': 'Water', 'source': 'Adyar', 'sink': 'Adyar', 'failed_edge': 'U1'}).status_code == 400
+
+
+
+def test_pdf_and_csv_exports_are_available():
+    client = app.test_client()
+    created = client.post('/api/optimization', json={'utility': 'Electricity'})
+    assert created.status_code == 200
+    analysis_id = created.get_json()['analysis_id']
+    pdf = client.post(f'/reports/pdf/{analysis_id}')
+    assert pdf.status_code == 200
+    assert pdf.mimetype == 'application/pdf'
+    csv = client.get('/reports/csv')
+    assert csv.status_code == 200
+    assert csv.mimetype == 'text/csv'
