@@ -8,7 +8,15 @@ import * as THREE from './vendor/three.module.js';
   scene.background = new THREE.Color(0xe8f0f2);
   scene.fog = new THREE.Fog(0xe8f0f2, 105, 190);
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 320);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  } catch (error) {
+    console.error('3D viewer initialization failed:', error);
+    host.innerHTML = '<div class="sc-model-fallback">The 3D viewer could not start because WebGL is unavailable or blocked in this browser. Try a browser with hardware acceleration enabled.</div>';
+    if (selection) selection.textContent = '3D rendering is unavailable in this browser.';
+    return;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
@@ -151,7 +159,7 @@ import * as THREE from './vendor/three.module.js';
     const view=button.dataset.modelView;
     document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b===button));
     if(view==='surface'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['terrain','roads','buildings','facilities','context'].includes(x.dataset.modelLayer));}
-    else if(view==='underground'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['terrain','roads','water','electricity','drainage','context'].includes(x.dataset.modelLayer));}
+    else if(view==='underground'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['roads','water','electricity','drainage','context'].includes(x.dataset.modelLayer));}
     else {document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=true);}
     setLayerState();
   }));
