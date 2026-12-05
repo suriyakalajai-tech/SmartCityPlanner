@@ -172,7 +172,16 @@
       marker.addTo(leafletLayers.localities);
       if(active.has('labels')&&leafletMap.getZoom()>=10)marker.bindTooltip(esc(n.id),{direction:'top',offset:[0,-5],opacity:.9});
     });
+    applyLayerOpacity();
   }
+  function applyLayerOpacity(){
+    const slider=$('#layerOpacity');const value=slider?Number(slider.value)/100:.85;
+    const label=$('#layerOpacityValue');if(label)label.textContent=Math.round(value*100)+'%';
+    Object.values(leafletLayers).forEach(group=>group.eachLayer(layer=>{
+      if(layer.setStyle)layer.setStyle({opacity:value,fillOpacity:value*.22});
+    }));
+  }
+  $('#layerOpacity')?.addEventListener('input',applyLayerOpacity);
   async function loadMap(){
     if(!$('#cityLeafletMap'))return;
     try{
