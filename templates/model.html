@@ -11,6 +11,7 @@
   <article><small>PLANNING NODES</small><b id="modelNodes">—</b><span>Local simulation graph</span></article>
   <article><small>ROAD LINKS</small><b id="modelRoads">—</b><span>Candidate connections</span></article>
   <article><small>FACILITIES</small><b id="modelFacilities">—</b><span>Illustrative points</span></article>
+  <article><small>SUPPLIED FOOTPRINTS</small><b id="modelBuildings">—</b><span>Sample GIS geometry</span></article>
   <article><small>UTILITY SEGMENTS</small><b id="modelUtilitySegments">—</b><span>Simulated networks</span></article>
 </section>
 <div class="sc-model-layout">
@@ -19,6 +20,7 @@
     <div class="sc-model-canvas-wrap"><div id="utilityModel" role="img" aria-label="Interactive three-dimensional conceptual city model"></div><div class="sc-model-overlay"><span>3D METROPOLITAN VIEW</span><span>ILLUSTRATIVE HEIGHTS · NOT TO SCALE</span></div><div class="sc-model-compass">N ↑</div></div>
     <div class="sc-model-view-switch"><span>SCENE PRESETS</span><button class="tool-button active" data-model-view="all">Full model</button><button class="tool-button" data-model-view="surface">Surface network</button><button class="tool-button" data-model-view="underground">Underground utilities</button></div>
     <div class="sc-model-layers">
+      <label class="sc-terrain-control">Terrain vertical exaggeration <input id="terrainExaggeration" type="range" min="0.5" max="3" step="0.25" value="1"><b id="terrainExaggerationValue">1.00×</b></label>
       <b>Visible layers</b>
       <label><input type="checkbox" data-model-layer="terrain" checked> Terrain</label>
       <label><input type="checkbox" data-model-layer="roads" checked> Road network</label>
