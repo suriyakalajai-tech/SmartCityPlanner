@@ -104,3 +104,20 @@ def test_saved_analysis_comparison_requires_same_module_and_returns_metric_delta
         'baseline_id':first['analysis_id'],'scenario_id':other_module['analysis_id']
     })
     assert mismatch.status_code == 400
+
+
+def test_data_centre_and_dataset_catalogue_use_bundled_manifest():
+    client = app.test_client()
+    page = client.get('/data-centre')
+    assert page.status_code == 200
+    assert b'Data centre' in page.data
+    response = client.get('/api/datasets')
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload['available'] is True
+    assert payload['datasets']
+    assert payload['totals']['datasets'] == len(payload['datasets'])
+    assert any(item['id'] == 'planning-nodes' and item['classification'] == 'Approximate + simulated'
+               for item in payload['datasets'])
+    assert all('source' in item and 'validation' in item and 'record_count' in item
+               for item in payload['datasets'])
