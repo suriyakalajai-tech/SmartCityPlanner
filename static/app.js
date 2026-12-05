@@ -34,6 +34,14 @@
     // A geographic reference canvas, not a falsely precise CMA boundary.
     make('rect',{x:0,y:0,width:1000,height:650,class:'map-sea'},layers.grid);
     make('path',{d:'M0 0 H1000 V650 H0 Z',class:'map-land'},layers.grid);
+    // Draw a derived locality-coverage envelope, explicitly not an official CMA boundary.
+    const points=mapData.nodes.filter(n=>n.core).map(n=>[n.lon,n.lat]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+    const lower=[],upper=[];
+    for(const p of points){while(lower.length>=2&&cross(lower[lower.length-2],lower[lower.length-1],p)<=0)lower.pop();lower.push(p);}
+    for(const p of [...points].reverse()){while(upper.length>=2&&cross(upper[upper.length-2],upper[upper.length-1],p)<=0)upper.pop();upper.push(p);}
+    const hull=lower.slice(0,-1).concat(upper.slice(0,-1)).map(p=>xy(p[0],p[1]));
+    if(hull.length>2)make('path',{d:'M'+hull.map(p=>p.x+','+p.y).join(' L')+' Z',class:'map-coverage-envelope'},layers.grid);
     const coast=[[80.32,13.30],[80.305,13.18],[80.292,13.08],[80.276,13.00],[80.265,12.93],[80.247,12.86],[80.225,12.78],[80.205,12.70],[80.19,12.62],[80.17,12.53]].map(p=>xy(p[0],p[1]));
     const coastD='M'+coast.map(p=>p.x+','+p.y).join(' L');
     make('path',{d:coastD+' L1000 650 L1000 0 Z',class:'map-water-fill'},layers.grid);
