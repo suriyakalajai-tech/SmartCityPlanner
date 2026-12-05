@@ -42,7 +42,7 @@ All calculations use project assumptions. Results are demonstrations, not operat
 The map explorer includes a compact, locally bundled subset derived from the eight user-supplied ZIP archives. It contains 60 generalized sample GCC ward polygons, an approximate expanded-CMA outline, sampled OSM roads, rivers, lakes, historical flood-risk points, metro lines, bus stops, healthcare points, selected stormwater and power-line features, proposed-water scenarios, and a small building-footprint sample.
 
 - The compressed map-ready bundle is served locally by `/api/demo-layers`; the demo does not need to download these overlays from an external GIS API.
-- The source archives are retained as the provenance reference; the website bundle is deliberately simplified and sampled for fast loading on a free web service.
+- The original archives are the provenance reference; the website bundle is deliberately simplified and sampled for fast loading on a free web service. The full ZIP archives are not included in the deployment.
 - The expanded CMA outline is a derived approximate 6,712 km² geometry, not a legal boundary and not the stated official 5,904 km² boundary.
 - Flood points are historical observations, not a live flood forecast or modelled inundation depth.
 - Mapped utility features are incomplete. Proposed water routes, generated planning cells, network capacities and analysis costs remain simulations.
