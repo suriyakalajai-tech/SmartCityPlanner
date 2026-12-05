@@ -30,3 +30,14 @@ html[data-theme=dark] .analysis-map-land{fill:#263a39}
 
 .map-coverage-envelope{fill:rgba(72,142,174,.08);stroke:#4d8fae;stroke-width:2.2;stroke-dasharray:8 5;vector-effect:non-scaling-stroke}
 html[data-theme=dark] .map-coverage-envelope{fill:rgba(67,156,193,.1);stroke:#5db4d7}
+
+/* Leaflet geographic basemap */
+.map-wrap{background:#e8eef2}
+#cityLeafletMap{width:100%;height:100%;min-height:320px;z-index:1;background:#e8eef2}
+#cityLeafletMap .leaflet-container{font:12px/1.45 Inter,ui-sans-serif,system-ui,sans-serif}
+#cityLeafletMap .leaflet-control-attribution{font-size:9px}
+#cityLeafletMap .leaflet-popup-content{font-size:11px;line-height:1.5}
+#cityLeafletMap .leaflet-tooltip{font-size:10px;font-weight:650;border:0;box-shadow:0 1px 5px #24374733}
+.map-legend{z-index:500;pointer-events:none}
+.map-attribution{z-index:500;top:12px;bottom:auto;left:auto;right:12px;max-width:42%;font-size:9px;opacity:.94}
+@media(max-width:540px){#cityLeafletMap{min-height:320px}.map-attribution{max-width:55%;font-size:8px}.map-legend{top:8px;left:8px}}
