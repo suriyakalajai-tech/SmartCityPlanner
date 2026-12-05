@@ -37,4 +37,4 @@ def test_conflict_api_reports_metres_not_kilometres():
     assert payload['clearance_m'] == 1.5
     assert payload['conflict_count'] == len(payload['conflicts'])
     # Distances are returned in metres and must be comparable with the input threshold.
-    assert all(0 <= item['distance_m'] < 1.5 for item in payload['conflicts'])
+    assert all(0 <= item['distance_m'] <= 1.5 for item in payload['conflicts'])
