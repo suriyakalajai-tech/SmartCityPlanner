@@ -3,7 +3,7 @@
 {% block breadcrumb %}3D city studio{% endblock %}
 {% block content %}
 <section class="sc-model-hero sc-model-hero-clean">
-  <div><div class="sc-eyebrow">SPATIAL VISUALIZATION / CHENNAI</div><h1>3D city studio</h1><p>Explore the project planning simulation and the supplied Chennai terrain-and-city model. The source model automatically loads and uses its embedded geographic centre and bounds for placement in the planning scene.</p></div>
+  <div><div class="sc-eyebrow">SPATIAL VISUALIZATION / CHENNAI</div><h1>3D city studio</h1><p>Use your Chennai GLB as the base 3D map. Project candidate roads, facilities and proposed utility corridors are drawn above it. Upload the model once; this browser will remember it for future visits.</p></div>
   <a class="button button-secondary" href="{{ url_for('workspace') }}">← Return to map</a>
 </section>
 <section class="sc-model-stats sc-model-stats-clean">
@@ -17,15 +17,15 @@
     <div class="sc-model-toolbar sc-model-toolbar-clean">
       <div><b>3D scene viewer</b><small>Drag to orbit · Scroll to zoom · Click geometry to inspect</small></div>
       <div class="sc-model-toolbar-actions">
-        <label class="button button-secondary sc-model-upload-button" for="glbModelFile">Replace model</label>
+        <label class="button button-secondary sc-model-upload-button" for="glbModelFile">Upload / replace Chennai model</label>
         <input id="glbModelFile" type="file" accept=".glb,model/gltf-binary" hidden>
         <button class="tool-button" id="resetModel" type="button">Reset view</button>
       </div>
     </div>
     <div class="sc-model-canvas-wrap"><div id="utilityModel" role="img" aria-label="Interactive three-dimensional city and infrastructure viewer"></div><div class="sc-model-overlay"><span>3D CITY VIEW</span><span id="modelSceneStatus">LOADING CHENNAI MODEL</span></div><div class="sc-model-compass">N ↑</div><div class="sc-model-loading" id="modelLoadStatus" role="status">Preparing 3D scene…</div></div>
-    <div class="sc-model-view-switch"><span>SCENE</span><button class="tool-button active" data-model-view="all" type="button">Project simulation</button><button class="tool-button" data-model-view="surface" type="button">Surface</button><button class="tool-button" data-model-view="underground" type="button">Utilities</button><button class="tool-button" data-model-view="imported" type="button" disabled id="importedSceneButton">Chennai GLB</button></div>
+    <div class="sc-model-view-switch"><span>SCENE</span><button class="tool-button active" data-model-view="all" type="button">Project simulation</button><button class="tool-button" data-model-view="surface" type="button">Surface</button><button class="tool-button" data-model-view="underground" type="button">Utilities</button><button class="tool-button" data-model-view="imported" type="button" disabled id="importedSceneButton">Main Chennai map</button></div>
     <div class="sc-model-layers sc-model-layers-clean">
-      <div class="sc-model-layer-heading"><b>Project simulation layers</b><small>Algorithm-linked illustrative network</small></div>
+      <div class="sc-model-layer-heading"><b>Project overlays</b><small>Displayed above the Chennai source map · simulated unless verified</small></div>
       <div class="sc-model-layer-grid">
         <label><input type="checkbox" data-model-layer="terrain" checked> Terrain</label>
         <label><input type="checkbox" data-model-layer="roads" checked> Candidate roads</label>
@@ -36,7 +36,7 @@
         <label><input type="checkbox" data-model-layer="drainage" checked> Drainage</label>
         <label><input type="checkbox" data-model-layer="context" checked> Locality anchors</label>
       </div>
-      <div class="sc-model-layer-heading sc-model-import-heading"><b>Chennai source model layers</b><small id="importedLayersStatus">Loading bundled model automatically…</small></div>
+      <div class="sc-model-layer-heading sc-model-import-heading"><b>Chennai source model layers</b><small id="importedLayersStatus">Waiting for the Chennai model to be uploaded or restored…</small></div>
       <div class="sc-model-layer-grid">
         <label><input type="checkbox" data-import-layer="terrain" checked disabled> Terrain</label>
         <label><input type="checkbox" data-import-layer="buildings" checked disabled> Buildings</label>
@@ -61,7 +61,7 @@
       <div><i class="swatch swatch-power"></i><span><b>Power & utilities</b><small>Infrastructure context</small></span></div>
       <div><i class="swatch swatch-facility"></i><span><b>Facilities</b><small>Service locations</small></span></div>
     </section>
-    <section class="sc-model-note"><b>Model provenance</b><p id="modelDataStatus">Loading the local planning graph…</p><p>The supplied GLB includes a centre coordinate and geographic bounds. Its layers are transformed into the planning scene using that embedded extent. This is a source-bounds alignment, not a survey-grade control-point registration. Terrain derives from Copernicus DEM GLO-30 and Mapzen Terrain Tiles; map data © OpenStreetMap contributors. Made with TerraPrinter.</p></section>
+    <section class="sc-model-note"><b>Model provenance</b><p id="modelDataStatus">Loading the local planning graph…</p><p>The GLB is the base map for this 3D page only. Project road links, facilities and utility corridors are separate overlays; simulated layers are not verified municipal assets. Geographic placement uses the GLB’s embedded bounds and is not survey-grade control-point registration. Source attribution and elevation provenance are shown when the file is loaded.</p></section>
   </aside>
 </div>
 {% endblock %}
