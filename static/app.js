@@ -71,7 +71,7 @@
       leafletLayers={boundary:L.layerGroup().addTo(leafletMap),realRoads:L.layerGroup().addTo(leafletMap),roads:L.layerGroup().addTo(leafletMap),utilities:L.layerGroup().addTo(leafletMap),facilities:L.layerGroup().addTo(leafletMap),localities:L.layerGroup().addTo(leafletMap)};
       window.cityMapData=mapData;window.realGeoData=realGeoData;window.drawCityMap=drawMap;
       leafletMap.on('zoomend',drawMap);drawMap();fitMap();
-      if(!realGeoData?.available){const realRoadToggle=$('input[data-layer="real-roads"]');if(realRoadToggle)realRoadToggle.checked=false;const demoRoadToggle=$('input[data-layer="roads"]');if(demoRoadToggle)demoRoadToggle.checked=true;}
+      if(!realGeoData?.available){const realRoadToggle=$('input[data-layer="real-roads"]');if(realRoadToggle)realRoadToggle.checked=false;const demoRoadToggle=$('input[data-layer="roads"]');if(demoRoadToggle)demoRoadToggle.checked=true;drawMap();}
       const status=$('.data-provenance');if(status)status.textContent=realGeoData?.available?`REAL OSM ROADS · ${Number(realGeoData.edge_count||0).toLocaleString()} SEGMENTS`:'OSM BASEMAP · DEMONSTRATION ROADS';
       setTimeout(()=>leafletMap.invalidateSize(),180);
     }catch(e){console.error('CMA basemap loading failed:',e);toast('Map could not be loaded: '+e.message);}
