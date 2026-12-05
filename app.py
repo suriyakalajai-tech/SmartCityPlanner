@@ -16,40 +16,8 @@ init_db()
 
 # Geographically anchored demonstration localities. All network links, capacities,
 # utility alignments and depths below are simulated, not surveyed municipal assets.
-NODES = [
-    {'id':'Adyar','lat':13.0012,'lon':80.2565},
-    {'id':'Mylapore','lat':13.0368,'lon':80.2676},
-    {'id':'T. Nagar','lat':13.0418,'lon':80.2341},
-    {'id':'Guindy','lat':13.0067,'lon':80.2206},
-    {'id':'Velachery','lat':12.9750,'lon':80.2210},
-    {'id':'Perungudi','lat':12.9600,'lon':80.2430},
-    {'id':'Anna Nagar','lat':13.0850,'lon':80.2101},
-    {'id':'Egmore','lat':13.0732,'lon':80.2609},
-    {'id':'Tambaram','lat':12.9249,'lon':80.1000}
-]
+from simulation_data import NODES, ROAD_PAIRS, FACILITIES, UTILITY_COSTS, UTILITY_CAPACITY, UTILITY_DEPTH
 NODE_BY_ID = {n['id']: n for n in NODES}
-ROAD_PAIRS = [
-    ('Adyar','Mylapore',4.6),('Adyar','Guindy',5.0),('Adyar','Velachery',4.2),
-    ('Adyar','Perungudi',5.4),('Mylapore','T. Nagar',4.4),('Mylapore','Egmore',5.2),
-    ('T. Nagar','Guindy',4.1),('T. Nagar','Anna Nagar',6.8),('Guindy','Velachery',4.7),
-    ('Guindy','Tambaram',15.0),('Velachery','Perungudi',3.5),('Anna Nagar','Egmore',5.1),
-    ('Egmore','T. Nagar',4.8),('Perungudi','Tambaram',14.2)
-]
-FACILITIES = [
-    {'id':'F1','name':'Adyar Health Centre','category':'Hospital','locality':'Adyar','lat':13.0067,'lon':80.2410},
-    {'id':'F2','name':'Central City Hospital','category':'Hospital','locality':'Egmore','lat':13.0785,'lon':80.2785},
-    {'id':'F3','name':'South Emergency Station','category':'Fire Station','locality':'Guindy','lat':13.0060,'lon':80.2170},
-    {'id':'F4','name':'Anna Nagar Public School','category':'School','locality':'Anna Nagar','lat':13.0858,'lon':80.2105},
-    {'id':'F5','name':'Velachery Community School','category':'School','locality':'Velachery','lat':12.9780,'lon':80.2250},
-    {'id':'F6','name':'Perungudi Transit Hub','category':'Transit','locality':'Perungudi','lat':12.9605,'lon':80.2450}
-]
-UTILITY_COSTS = {
-    'Water': [12,8,18,7,10,20,9,11,14,13,6,9,7,16],
-    'Electricity': [10,9,16,8,12,18,11,10,13,12,7,8,9,15],
-    'Drainage': [14,7,20,6,9,22,8,12,15,14,5,10,8,18]
-}
-UTILITY_CAPACITY = {'Water':80,'Electricity':65,'Drainage':55}
-UTILITY_DEPTH = {'Water':2.2,'Electricity':1.1,'Drainage':2.8}
 
 
 def road_edges():
@@ -124,7 +92,7 @@ def accessibility_run():
 def optimization_page():
     return render_template('module.html', page='optimization', title='Utility corridor optimization',
         description='Compare a candidate utility network with a minimum-cost spanning design.',
-        utilities=list(UTILITY_COSTS), nodes=[n['id'] for n in NODES])
+        utilities=list(UTILITY_COSTS), nodes=[n['id'] for n in NODES], edge_count=len(ROAD_PAIRS))
 
 
 @app.post('/api/optimization')
@@ -313,8 +281,8 @@ def map_api():
 @app.get('/api/summary')
 def summary_api():
     return jsonify({'localities':len(NODES),'road_links':len(ROAD_PAIRS),'facilities':len(FACILITIES),
-        'utility_segments':sum(len(utility_edges(k)) for k in UTILITY_COSTS),'analyses':len(get_analyses(10000)),
-        'data_mode':'Local demonstration dataset'})
+        'utility_segments':sum(len(utility_edges(k)) for k in UTILITY_COSTS), 'dataset_nodes':len(NODES), 'dataset_facilities':len(FACILITIES), 'simulation_edges':len(ROAD_PAIRS),'analyses':len(get_analyses(10000)),
+        'data_mode':'Expanded offline Chennai simulation dataset'})
 
 
 @app.get('/healthz')
