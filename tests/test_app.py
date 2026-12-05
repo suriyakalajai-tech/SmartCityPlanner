@@ -8,7 +8,9 @@ def test_map_and_summary_cover_expanded_cma_dataset():
     assert len(data['nodes']) == len(NODES)
     assert len(data['nodes']) >= 200
     assert len(data['facilities']) == len(FACILITIES)
-    assert summary['localities'] == len(NODES)
+    assert summary['localities'] == sum(1 for node in NODES if node['core'])
+    assert summary['planning_cells'] == len(NODES) - summary['localities']
+    assert summary['cma_area_sq_km'] == 5904
     assert summary['road_links'] == len(ROAD_PAIRS)
 
 
