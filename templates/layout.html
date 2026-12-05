@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f7fa"><meta name="description" content="Chennai Metropolitan Area urban infrastructure planning demonstrator">
-  <title>{% block title %}Urban Systems · Chennai Planning Intelligence{% endblock %}</title>
+  <title>{% block title %}SmartCityPlanner · Chennai Planning Intelligence{% endblock %}</title>
   <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -14,33 +14,39 @@
 <body>
 <div class="app-shell">
   <aside class="sidebar" id="sidebar">
-    <a class="brand" href="{{ url_for('workspace') }}"><span class="brand-mark">US</span><span><b>Urban Systems</b><small>Chennai planning intelligence</small></span></a>
+    <a class="brand" href="{{ url_for('workspace') }}"><span class="brand-mark">US</span><span><b>SmartCityPlanner</b><small>Chennai urban intelligence</small></span></a>
     <div class="workspace-switch"><span class="workspace-switch-icon">⌖</span><span><b>Chennai Metropolitan Area</b><small>Demonstration workspace</small></span></div>
-    <div class="nav-caption">CITY INTELLIGENCE</div>
-    <nav class="nav-list">
-      <a class="nav-link {{ 'active' if page=='workspace' else '' }}" href="{{ url_for('workspace') }}"><span class="nav-icon">▦</span>Overview</a>
-      <a class="nav-link {{ 'active' if page=='explorer' else '' }}" href="{{ url_for('workspace') }}#geographic-explorer"><span class="nav-icon">◎</span>Geographic explorer</a>
-      <a class="nav-link {{ 'active' if page=='data-centre' else '' }}" href="{{ url_for('data_centre_page') }}"><span class="nav-icon">▤</span>Data centre</a>
-      <a class="nav-link {{ 'active' if page=='planning-tools' else '' }}" href="{{ url_for('planning.planning_tools_page') }}"><span class="nav-icon">⌖</span>Integrated planning tools</a>
-    </nav>
-    <div class="nav-caption">NETWORK ANALYSIS</div>
-    <nav class="nav-list">
-      <a class="nav-link {{ 'active' if page=='accessibility' else '' }}" href="{{ url_for('accessibility_page') }}"><span class="nav-icon">↗</span>Accessibility</a>
-      <a class="nav-link {{ 'active' if page=='optimization' else '' }}" href="{{ url_for('optimization_page') }}"><span class="nav-icon">⌘</span>Utility optimization</a>
-      <a class="nav-link {{ 'active' if page=='conflicts' else '' }}" href="{{ url_for('conflicts_page') }}"><span class="nav-icon">◇</span>Conflict detection</a>
-      <a class="nav-link {{ 'active' if page=='resilience' else '' }}" href="{{ url_for('resilience_page') }}"><span class="nav-icon">◉</span>Network resilience</a>
-    </nav>
-    <div class="nav-caption">VISUALIZATION & OUTPUT</div>
-    <nav class="nav-list">
-      <a class="nav-link {{ 'active' if page=='model' else '' }}" href="{{ url_for('model_page') }}"><span class="nav-icon">▱</span>3D infrastructure</a>
-      <a class="nav-link {{ 'active' if page=='reports' else '' }}" href="{{ url_for('reports_page') }}"><span class="nav-icon">▤</span>Reports & insights</a>
-    </nav>
+    <details class="nav-section" {{ 'open' if page in ['workspace','explorer','data-centre','planning-tools'] else '' }}>
+      <summary><span class="nav-section-mark">01</span><span class="nav-caption">CITY INTELLIGENCE</span><span class="nav-caret">⌄</span></summary>
+      <nav class="nav-list">
+        <a class="nav-link {{ 'active' if page=='workspace' else '' }}" href="{{ url_for('workspace') }}"><span class="nav-icon">▦</span>Overview</a>
+        <a class="nav-link {{ 'active' if page=='explorer' else '' }}" href="{{ url_for('workspace') }}#geographic-explorer"><span class="nav-icon">◎</span>Geographic explorer</a>
+        <a class="nav-link {{ 'active' if page=='data-centre' else '' }}" href="{{ url_for('data_centre_page') }}"><span class="nav-icon">▤</span>Data centre</a>
+        <a class="nav-link {{ 'active' if page=='planning-tools' else '' }}" href="{{ url_for('planning.planning_tools_page') }}"><span class="nav-icon">⌖</span>Integrated planning tools</a>
+      </nav>
+    </details>
+    <details class="nav-section" {{ 'open' if page in ['accessibility','optimization','conflicts','resilience'] else '' }}>
+      <summary><span class="nav-section-mark">02</span><span class="nav-caption">NETWORK ANALYSIS</span><span class="nav-caret">⌄</span></summary>
+      <nav class="nav-list">
+        <a class="nav-link {{ 'active' if page=='accessibility' else '' }}" href="{{ url_for('accessibility_page') }}"><span class="nav-icon">↗</span>Accessibility</a>
+        <a class="nav-link {{ 'active' if page=='optimization' else '' }}" href="{{ url_for('optimization_page') }}"><span class="nav-icon">⌘</span>Utility optimization</a>
+        <a class="nav-link {{ 'active' if page=='conflicts' else '' }}" href="{{ url_for('conflicts_page') }}"><span class="nav-icon">◇</span>Conflict detection</a>
+        <a class="nav-link {{ 'active' if page=='resilience' else '' }}" href="{{ url_for('resilience_page') }}"><span class="nav-icon">◉</span>Network resilience</a>
+      </nav>
+    </details>
+    <details class="nav-section" {{ 'open' if page in ['model','reports'] else '' }}>
+      <summary><span class="nav-section-mark">03</span><span class="nav-caption">VISUALIZATION & OUTPUT</span><span class="nav-caret">⌄</span></summary>
+      <nav class="nav-list">
+        <a class="nav-link {{ 'active' if page=='model' else '' }}" href="{{ url_for('model_page') }}"><span class="nav-icon">▱</span>3D infrastructure</a>
+        <a class="nav-link {{ 'active' if page=='reports' else '' }}" href="{{ url_for('reports_page') }}"><span class="nav-icon">▤</span>Reports & insights</a>
+      </nav>
+    </details>
     <div class="sidebar-foot"><span class="status-dot"></span><span>Local simulation dataset</span><small>No live municipal telemetry</small></div>
   </aside>
   <main class="main-area">
     <header class="topbar">
-      <button class="icon-button mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button>
-      <div class="breadcrumbs"><span>Urban Systems</span><span class="crumb-sep">/</span><b>{% block breadcrumb %}Overview{% endblock %}</b></div>
+      <button class="icon-button mobile-menu" id="menuToggle" aria-label="Open navigation">☰</button><button class="icon-button desktop-sidebar-toggle" id="sidebarCollapse" aria-label="Collapse navigation" title="Collapse navigation">⇤</button>
+      <div class="breadcrumbs"><span>SmartCityPlanner</span><span class="crumb-sep">/</span><b>{% block breadcrumb %}Overview{% endblock %}</b></div>
       <div class="top-actions"><span class="environment-label"><i></i> CMA DEMONSTRATOR</span><button class="icon-button theme-toggle" id="themeToggle" aria-label="Toggle light and dark theme">◐</button></div>
     </header>
     <section class="page-content">{% block content %}{% endblock %}</section>

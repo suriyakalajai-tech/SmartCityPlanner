@@ -1,41 +1,67 @@
 {% extends 'layout.html' %}
-{% block title %}3D city studio · Urban Systems{% endblock %}
+{% block title %}3D city studio · SmartCityPlanner{% endblock %}
 {% block breadcrumb %}3D city studio{% endblock %}
 {% block content %}
-<section class="sc-model-hero">
-  <div><div class="sc-eyebrow">SPATIAL VISUALIZATION / 3D CITY STUDIO</div><h1>Explore the city in three dimensions</h1><p>Interactive metropolitan-scale view built from the same local nodes, candidate roads, facilities and utility graphs used by the planning modules.</p></div>
-  <a class="button button-secondary" href="{{ url_for('workspace') }}">← Back to map</a>
+<section class="sc-model-hero sc-model-hero-clean">
+  <div><div class="sc-eyebrow">SPATIAL VISUALIZATION / CHENNAI</div><h1>3D city studio</h1><p>Explore the project planning model or load the supplied Chennai 3D model. Imported geometry is shown in its own local scene because the file does not contain verified geographic alignment metadata.</p></div>
+  <a class="button button-secondary" href="{{ url_for('workspace') }}">← Return to map</a>
 </section>
-<section class="sc-model-stats">
-  <article><small>LOCALITY ANCHORS</small><b id="modelLocalities">—</b><span>Approximate locations</span></article>
-  <article><small>PLANNING NODES</small><b id="modelNodes">—</b><span>Local simulation graph</span></article>
-  <article><small>ROAD LINKS</small><b id="modelRoads">—</b><span>Candidate connections</span></article>
-  <article><small>FACILITIES</small><b id="modelFacilities">—</b><span>Illustrative points</span></article>
-  <article><small>SUPPLIED FOOTPRINTS</small><b id="modelBuildings">—</b><span>Sample GIS geometry</span></article>
-  <article><small>UTILITY SEGMENTS</small><b id="modelUtilitySegments">—</b><span>Simulated networks</span></article>
+<section class="sc-model-stats sc-model-stats-clean">
+  <article><small>LOCALITIES</small><b id="modelLocalities">—</b><span>Approximate anchors</span></article>
+  <article><small>PLANNING NODES</small><b id="modelNodes">—</b><span>Local graph</span></article>
+  <article><small>ROAD LINKS</small><b id="modelRoads">—</b><span>Candidate links</span></article>
+  <article><small>FACILITIES</small><b id="modelFacilities">—</b><span>Illustrative locations</span></article>
 </section>
-<div class="sc-model-layout">
+<div class="sc-model-layout sc-model-layout-clean">
   <section class="panel sc-model-viewer">
-    <div class="sc-model-toolbar"><div><b>Chennai Metropolitan Area · 3D planning model</b><small>Drag to orbit · Scroll to zoom · Select an object to inspect</small></div><button class="tool-button" id="resetModel" type="button">Reset camera</button></div>
-    <div class="sc-model-canvas-wrap"><div id="utilityModel" role="img" aria-label="Interactive three-dimensional conceptual city model"></div><div class="sc-model-overlay"><span>3D METROPOLITAN VIEW</span><span>ILLUSTRATIVE HEIGHTS · NOT TO SCALE</span></div><div class="sc-model-compass">N ↑</div></div>
-    <div class="sc-model-view-switch"><span>SCENE PRESETS</span><button class="tool-button active" data-model-view="all">Full model</button><button class="tool-button" data-model-view="surface">Surface network</button><button class="tool-button" data-model-view="underground">Underground utilities</button></div>
-    <div class="sc-model-layers">
+    <div class="sc-model-toolbar sc-model-toolbar-clean">
+      <div><b>3D scene viewer</b><small>Drag to orbit · Scroll to zoom · Click geometry to inspect</small></div>
+      <div class="sc-model-toolbar-actions">
+        <label class="button button-secondary sc-model-upload-button" for="glbModelFile">Load Chennai GLB</label>
+        <input id="glbModelFile" type="file" accept=".glb,model/gltf-binary" hidden>
+        <button class="tool-button" id="resetModel" type="button">Reset view</button>
+      </div>
+    </div>
+    <div class="sc-model-canvas-wrap"><div id="utilityModel" role="img" aria-label="Interactive three-dimensional city and infrastructure viewer"></div><div class="sc-model-overlay"><span>3D CITY VIEW</span><span id="modelSceneStatus">PROJECT SIMULATION</span></div><div class="sc-model-compass">N ↑</div><div class="sc-model-loading" id="modelLoadStatus" role="status">Preparing 3D scene…</div></div>
+    <div class="sc-model-view-switch"><span>SCENE</span><button class="tool-button active" data-model-view="all" type="button">Project simulation</button><button class="tool-button" data-model-view="surface" type="button">Surface</button><button class="tool-button" data-model-view="underground" type="button">Utilities</button><button class="tool-button" data-model-view="imported" type="button" disabled id="importedSceneButton">Chennai GLB</button></div>
+    <div class="sc-model-layers sc-model-layers-clean">
+      <div class="sc-model-layer-heading"><b>Project simulation layers</b><small>Algorithm-linked illustrative network</small></div>
+      <div class="sc-model-layer-grid">
+        <label><input type="checkbox" data-model-layer="terrain" checked> Terrain</label>
+        <label><input type="checkbox" data-model-layer="roads" checked> Candidate roads</label>
+        <label><input type="checkbox" data-model-layer="buildings" checked> Sample buildings</label>
+        <label><input type="checkbox" data-model-layer="facilities" checked> Facilities</label>
+        <label><input type="checkbox" data-model-layer="water" checked> Water network</label>
+        <label><input type="checkbox" data-model-layer="electricity" checked> Electricity</label>
+        <label><input type="checkbox" data-model-layer="drainage" checked> Drainage</label>
+        <label><input type="checkbox" data-model-layer="context" checked> Locality anchors</label>
+      </div>
+      <div class="sc-model-layer-heading sc-model-import-heading"><b>Imported Chennai model layers</b><small>Available after loading the GLB file</small></div>
+      <div class="sc-model-layer-grid">
+        <label><input type="checkbox" data-import-layer="terrain" checked disabled> Terrain</label>
+        <label><input type="checkbox" data-import-layer="buildings" checked disabled> Buildings</label>
+        <label><input type="checkbox" data-import-layer="water" checked disabled> Water</label>
+        <label><input type="checkbox" data-import-layer="roads" checked disabled> Roads & trails</label>
+        <label><input type="checkbox" data-import-layer="rail" checked disabled> Railways</label>
+        <label><input type="checkbox" data-import-layer="facilities" checked disabled> Facilities & ports</label>
+        <label><input type="checkbox" data-import-layer="utilities" checked disabled> Power & utilities</label>
+        <label><input type="checkbox" data-import-layer="environment" checked disabled> Wetlands & coast</label>
+        <label><input type="checkbox" data-import-layer="recreation" checked disabled> Recreation</label>
+      </div>
       <label class="sc-terrain-control">Terrain vertical exaggeration <input id="terrainExaggeration" type="range" min="0.5" max="3" step="0.25" value="1"><b id="terrainExaggerationValue">1.00×</b></label>
-      <b>Visible layers</b>
-      <label><input type="checkbox" data-model-layer="terrain" checked> Terrain</label>
-      <label><input type="checkbox" data-model-layer="roads" checked> Road network</label>
-      <label><input type="checkbox" data-model-layer="buildings" checked> Building masses</label>
-      <label><input type="checkbox" data-model-layer="facilities" checked> Facilities</label>
-      <label><input type="checkbox" data-model-layer="water" checked> Water network</label>
-      <label><input type="checkbox" data-model-layer="electricity" checked> Electricity</label>
-      <label><input type="checkbox" data-model-layer="drainage" checked> Drainage</label>
-      <label><input type="checkbox" data-model-layer="context" checked> Locality anchors / grid</label>
     </div>
   </section>
-  <aside class="sc-model-rail">
-    <section class="panel sc-model-inspector"><div class="sc-eyebrow">OBJECT INSPECTOR</div><h2>Selected element</h2><div id="modelSelection" class="sc-model-selection">Select a building, locality marker, facility or network layer in the scene to inspect its description and data classification.</div></section>
-    <section class="panel sc-model-legend"><div class="sc-eyebrow">NETWORK LEGEND</div><h2>Infrastructure systems</h2><div><i class="swatch swatch-water"></i><span><b>Water</b><small>Simulated buried corridor</small></span></div><div><i class="swatch swatch-power"></i><span><b>Electricity</b><small>Simulated duct route</small></span></div><div><i class="swatch swatch-drain"></i><span><b>Drainage</b><small>Simulated buried corridor</small></span></div><div><i class="swatch swatch-road"></i><span><b>Roads</b><small>Candidate local connections</small></span></div><div><i class="swatch swatch-building"></i><span><b>Buildings</b><small>Supplied footprints · category colours</small></span></div><div><i class="swatch swatch-facility"></i><span><b>General facilities</b><small>Illustrative service locations</small></span></div><div><i class="swatch swatch-hospital"></i><span><b>Healthcare</b><small>Facility category</small></span></div><div><i class="swatch swatch-education"></i><span><b>Education</b><small>Facility category</small></span></div><div><i class="swatch swatch-terrain"></i><span><b>Terrain / green context</b><small>Illustrative surface</small></span></div></section>
-    <section class="sc-model-note"><b>Data connection</b><p id="modelDataStatus">Loading the local planning graph…</p><p>Coordinates and network topology are read from the project API. Building geometry, terrain relief and underground vertical positions are illustrative, not verified GIS or engineering survey data.</p></section>
+  <aside class="sc-model-rail sc-model-rail-clean">
+    <section class="panel sc-model-inspector"><div class="sc-eyebrow">OBJECT INSPECTOR</div><h2>Selected element</h2><div id="modelSelection" class="sc-model-selection">Select a visible building, locality marker, facility or infrastructure element to inspect its available attributes.</div></section>
+    <section class="panel sc-model-legend"><div class="sc-eyebrow">VISUAL KEY</div><h2>Scene categories</h2>
+      <div><i class="swatch swatch-terrain"></i><span><b>Terrain & green space</b><small>Surface context</small></span></div>
+      <div><i class="swatch swatch-building"></i><span><b>Buildings</b><small>Supplied or sample footprints</small></span></div>
+      <div><i class="swatch swatch-road"></i><span><b>Roads & rail</b><small>Transport context</small></span></div>
+      <div><i class="swatch swatch-water"></i><span><b>Water</b><small>Water features and network</small></span></div>
+      <div><i class="swatch swatch-power"></i><span><b>Power & utilities</b><small>Infrastructure context</small></span></div>
+      <div><i class="swatch swatch-facility"></i><span><b>Facilities</b><small>Service locations</small></span></div>
+    </section>
+    <section class="sc-model-note"><b>Model provenance</b><p id="modelDataStatus">Loading the local planning graph…</p><p>The supplied GLB has named geometry layers but no verified coordinate reference system or geographic origin in its metadata. It is therefore displayed as a separate visual model, not falsely aligned with the GIS map. Heights and engineering attributes are not certified.</p></section>
   </aside>
 </div>
 {% endblock %}
