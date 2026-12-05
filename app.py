@@ -210,7 +210,8 @@ def conflicts_run():
 def resilience_page():
     return render_template('module.html', page='resilience', title='Network resilience simulator',
         description='Disable a selected connection and measure the remaining network service flow.',
-        utilities=list(UTILITY_COSTS), nodes=[n['id'] for n in NODES])
+        utilities=list(UTILITY_COSTS), nodes=[n['id'] for n in NODES],
+        edge_count=len(ROAD_PAIRS))
 
 
 @app.post('/api/resilience')
