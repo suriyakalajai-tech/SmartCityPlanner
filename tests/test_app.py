@@ -127,7 +127,7 @@ def test_integrated_planning_tools_spatial_query_coverage_and_scenarios():
     client = app.test_client()
     page = client.get('/planning-tools')
     assert page.status_code == 200
-    assert b'Urban service coverage' in page.data
+    assert b'URBAN SERVICE COVERAGE' in page.data
     query = client.post('/api/planning/spatial-query', json={'lat': 13.0012, 'lon': 80.2565, 'radius_km': 5})
     assert query.status_code == 200
     assert query.get_json()['radius_km'] == 5
