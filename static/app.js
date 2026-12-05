@@ -8,13 +8,84 @@
   $('#themeToggle')?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;localStorage.setItem('smartcity-theme',next);window.drawCityMap?.();});
   $('#menuToggle')?.addEventListener('click',()=>$('#sidebar')?.classList.toggle('open'));
 
-  let mapData=null,realGeoData=null,demoLayersData=null,leafletMap=null,selectedNode=null,leafletLayers={};
+  let mapData=null,realGeoData=null,demoLayersData=null,leafletMap=null,selectedNode=null,selectedFeature=null,leafletLayers={};
+  const featureFieldSets={
+    road:[['Road name',['name','ref']],['Road class',['highway','road_class','class']],['Length',['length_km','length_m','length']],['Surface',['surface']],['Lanes',['lanes']],['One-way',['oneway']],['Speed',['maxspeed']]],
+    building:[['Footprint area',['area_m2','footprint_area','building_area']],['Building category',['building','category','type']],['Height',['height','building_height']],['Floors',['building:levels','floors','levels']]],
+    facility:[['Facility name',['name']],['Category',['category','amenity']],['Location',['locality','address']],['Capacity',['capacity']],['Service type',['service_type','healthcare']]],
+    flood:[['Event date',['date','event_date','year']],['Evidence type',['evidence_type','type']],['Reported location',['location','name']],['Source',['source','source_name']]],
+    water:[['Name',['name','wbname','rivname']],['Waterbody type',['waterbody_type','type','natural']],['Area',['area_sq_km','area']],['Classification',['classification','water']],
+    ],
+    metro:[['Line name',['line_name','route_name','name']],['Station',['station','station_name']],['Route',['route','ref']],['Operating status',['status','operating_status']]],
+    bus:[['Stop name',['name','Stop Name','stop_name']],['Route information',['route','routes','route_name','bus_routes']]],
+    utility:[['Utility type',['utility','utility_type','type']],['Status',['status','network_status']],['Depth',['depth','depth_m']],['Capacity',['capacity','capacity_units']],['Material',['material']]],
+    boundary:[['Name',['name','ward','admin_name']],['Administrative level',['admin_level','level']],['Authority',['authority']],['Boundary source',['source','source_name']]]
+  };
   function featureInfo(item){
-    selectedNode=item.name||null;
+    selectedNode=item.type==='Locality'?item.name:null;
+    selectedFeature=item;
     const box=$('#featureInspector');if(!box)return;
-    box.innerHTML='<div class="eyebrow">'+esc(item.type)+'</div><div class="feature-detail"><b>'+esc(item.name)+'</b>'+
-      Object.entries(item).filter(([k])=>!['type','name'].includes(k)).map(([k,v])=>'<div class="detail-row"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
+    const props=item.properties||{};
+    const fieldSet=featureFieldSets[item.kind]||[];
+    const rows=fieldSet.map(([label,keys])=>{
+      const key=keys.find(k=>props[k]!==undefined&&props[k]!==null&&props[k]!=='');
+      return [label,key?props[key]:'Not available'];
+    });
+    if(item.kind==='facility'&&item.locality)rows[2]=['Location',item.locality];
+    if(item.kind==='facility'&&item.category)rows[1]=['Category',item.category];
+    if(item.kind==='utility'&&item.utility){rows[0]=['Utility type',item.utility];}
+    if(item.kind==='utility'&&item.depth!==undefined){rows[2]=['Depth',item.depth+' m · Simulated'];}
+    if(item.kind==='utility'&&item.capacity!==undefined){rows[3]=['Capacity',item.capacity+' units · Simulated'];}
+    if(item.lat!==undefined&&item.lon!==undefined)rows.push(['Coordinates',Number(item.lat).toFixed(5)+', '+Number(item.lon).toFixed(5)]);
+    if(!fieldSet.length)Object.entries(props).forEach(([k,v])=>{if(v!==null&&v!==''&&typeof v!=='object')rows.push([k.replaceAll('_',' '),v]);});
+    const provenance=item.classification||'Not specified';
+    const source=item.source||'Not recorded in feature metadata';
+    const actions='<div class="feature-actions"><button type="button" data-feature-action="view">View on map</button><button type="button" data-feature-action="nearby">Find nearby facilities</button>'+
+      (item.type==='Locality'?'<button type="button" data-feature-action="access">Analyse accessibility</button>':'')+
+      '<button type="button" data-feature-action="related">View related infrastructure</button></div>';
+    box.innerHTML='<div class="feature-name-block"><span class="eyebrow">'+esc(item.type)+'</span><h4>'+esc(item.name||'Unnamed feature')+'</h4><div class="feature-provenance"><span>'+esc(provenance)+'</span><span>Source · '+esc(source)+'</span></div></div>'+
+      '<div class="feature-attributes">'+rows.map(([k,v])=>'<div class="detail-row"><span>'+esc(k)+'</span><b>'+esc(v??'Not available')+'</b></div>').join('')+'</div>'+actions+
+      '<p class="feature-footnote">Illustrative academic planning data. Missing source attributes are shown as Not available; simulated values are identified explicitly.</p>';
+    if(item.layer?.setStyle)item.layer.setStyle({color:'#e89a32',weight:4,fillColor:'#f1b85a',fillOpacity:.38});
   }
+  function featureAction(action){
+    if(!selectedFeature)return;
+    const item=selectedFeature,box=$('#featureInspector');
+    if(action==='view'){
+      if(item.layer?.getBounds?.().isValid?.())leafletMap.fitBounds(item.layer.getBounds().pad(.35),{maxZoom:15});
+      else if(item.lat!==undefined&&item.lon!==undefined)leafletMap.flyTo([item.lat,item.lon],14,{duration:.7});
+      return;
+    }
+    if(action==='access'){
+      if(item.type==='Locality')window.location.href='/accessibility?origin='+encodeURIComponent(item.name);
+      return;
+    }
+    const haversine=(a,b)=>{const rad=x=>x*Math.PI/180,dLat=rad(b.lat-a.lat),dLon=rad(b.lon-a.lon),v=Math.sin(dLat/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;return 6371*2*Math.atan2(Math.sqrt(v),Math.sqrt(1-v));};
+    const facilities=mapData?.facilities||[];
+    if(item.lat===undefined||item.lon===undefined){toast('This feature has no usable point coordinate.');return;}
+    const nearest=facilities.map(f=>({...f,distance:haversine({lat:item.lat,lon:item.lon},{lat:f.lat,lon:f.lon})})).sort((a,b)=>a.distance-b.distance).slice(0,5);
+    if(action==='nearby'){
+      box.querySelector('.feature-nearby')?.remove();
+      const section=document.createElement('div');section.className='feature-nearby';
+      section.innerHTML='<b>Nearest illustrative facilities</b>'+nearest.map(f=>'<div><span>'+esc(f.name)+' · '+esc(f.category)+'</span><strong>'+f.distance.toFixed(2)+' km</strong></div>').join('');
+      box.append(section);return;
+    }
+    if(action==='related'){
+      box.querySelector('.feature-nearby')?.remove();
+      const connected=(mapData.roads||[]).filter(e=>e.source===item.name||e.target===item.name).slice(0,6);
+      const sameLocality=facilities.filter(f=>f.locality===item.name);
+      const section=document.createElement('div');section.className='feature-nearby';
+      section.innerHTML='<b>Related project infrastructure</b>'+
+        (sameLocality.length?sameLocality.map(f=>'<div><span>'+esc(f.name)+'</span><strong>Facility</strong></div>').join(''):'')+
+        (connected.length?connected.map(e=>'<div><span>'+esc(e.source)+' ↔ '+esc(e.target)+'</span><strong>Simulated link · '+esc(e.cost)+' km</strong></div>').join(''):'')+
+        ((!sameLocality.length&&!connected.length)?'<p>No direct relationship is recorded in the local graph.</p>':'');
+      box.append(section);
+    }
+  }
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('[data-feature-action]');
+    if(button)featureAction(button.dataset.featureAction);
+  });
   function fitMap(){
     if(!leafletMap||!mapData)return;
     const suppliedBounds=leafletLayers.cma?.getBounds?.();
@@ -52,7 +123,13 @@
           const details=Object.entries(p).filter(([k,v])=>v!==null&&v!==''&&k!=='height_source').slice(0,7);
           const html='<b>'+esc(name)+'</b><br>'+details.map(([k,v])=>'<span>'+esc(k.replaceAll('_',' '))+': '+esc(v)+'</span>').join('<br>')+'<br><small>'+esc(fc.classification||'supplied dataset')+'</small>';
           layer.bindPopup(html);
-          layer.on('click',()=>featureInfo({type:dataKey.replaceAll('_',' '),name,...Object.fromEntries(details)}));
+          layer.on('click',()=>{
+            const kindMap={roads:'road',rivers:'water',lakes:'water',flood_risk:'flood',metro:'metro',bus_stops:'bus',facilities:'facility',buildings:'building',electricity:'utility',stormwater:'utility',proposed_water:'utility',wards:'boundary',cma:'boundary'};
+            const point=layer.getLatLng?.()||layer.getBounds?.().getCenter?.();
+            featureInfo({type:({roads:'Road',rivers:'River',lakes:'Water body',flood_risk:'Historical flood record',metro:'Metro feature',bus_stops:'Bus stop',facilities:'Facility',buildings:'Building',electricity:'Utility network',stormwater:'Stormwater feature',proposed_water:'Proposed utility route',wards:'Administrative boundary',cma:'Study boundary'})[dataKey]||dataKey,
+              kind:kindMap[dataKey],name,properties:p,classification:fc.classification||'Supplied sample',source:fc.source||'Bundled GIS dataset; detailed source not recorded',
+              lat:point?.lat,lon:point?.lng,layer});
+          });
         }
       }).addTo(group);
     });
@@ -70,26 +147,28 @@
     if(active.has('roads'))mapData.roads.forEach(e=>{
       const a=nodes.get(e.source),b=nodes.get(e.target);if(!a||!b)return;
       L.polyline([[a.lat,a.lon],[b.lat,b.lon]],{color:'#8796a4',weight:2,opacity:.48,interactive:true})
-       .bindPopup('<b>Simulated planning link</b><br>'+esc(e.source)+' ↔ '+esc(e.target)+'<br>Model distance: '+esc(e.cost)+' km').addTo(leafletLayers.roads);
+       .bindPopup('<b>Simulated planning link</b><br>'+esc(e.source)+' ↔ '+esc(e.target)+'<br>Model distance: '+esc(e.cost)+' km')
+       .on('click',event=>featureInfo({type:'Road link',kind:'road',name:e.source+' ↔ '+e.target,properties:{road_class:'Candidate planning link',length_km:e.cost,oneway:'No · undirected model'},classification:'Simulated',source:'simulation_data.py',lat:(a.lat+b.lat)/2,lon:(a.lon+b.lon)/2,layer:event.target})).addTo(leafletLayers.roads);
     });
     Object.entries(mapData.utilities).forEach(([kind,edges])=>{
       const key=kind.toLowerCase();if(!active.has(key))return;
       const colors={water:'#159bd0',electricity:'#d69a22',drainage:'#079b83'};
       edges.forEach(e=>{const a=nodes.get(e.source),b=nodes.get(e.target);if(!a||!b)return;
         L.polyline([[a.lat,a.lon],[b.lat,b.lon]],{color:colors[key]||'#168b9d',weight:3,opacity:.82})
-         .bindPopup('<b>Simulated '+esc(kind)+' corridor</b><br>'+esc(e.source)+' ↔ '+esc(e.target)).addTo(leafletLayers.utilities);
+         .bindPopup('<b>Simulated '+esc(kind)+' corridor</b><br>'+esc(e.source)+' ↔ '+esc(e.target))
+         .on('click',event=>featureInfo({type:'Utility network',kind:'utility',name:kind+' · '+e.id,utility:kind,depth:e.depth,capacity:e.capacity,properties:{status:'Existing/proposed status not established',material:'Not available'},classification:'Simulated',source:'simulation_data.py',lat:(a.lat+b.lat)/2,lon:(a.lon+b.lon)/2,layer:event.target})).addTo(leafletLayers.utilities);
       });
     });
     if(active.has('facilities'))mapData.facilities.forEach(f=>{
       L.circleMarker([f.lat,f.lon],{radius:6,color:'#fff',weight:1.5,fillColor:'#326db2',fillOpacity:.95})
        .bindPopup('<b>'+esc(f.name)+'</b><br>'+esc(f.category)+'<br>'+esc(f.locality))
-       .on('click',()=>featureInfo({type:'Facility',name:f.name,category:f.category,locality:f.locality,coordinates:f.lat.toFixed(5)+', '+f.lon.toFixed(5)}))
+       .on('click',event=>featureInfo({type:'Facility',kind:'facility',name:f.name,category:f.category,locality:f.locality,properties:{name:f.name,category:f.category,locality:f.locality,capacity:'Not available',service_type:f.category},classification:'Simulated illustrative location',source:'simulation_data.py',lat:f.lat,lon:f.lon,layer:event.target}))
        .addTo(leafletLayers.facilities);
     });
     mapData.nodes.filter(n=>n.core).forEach(n=>{
       const marker=L.circleMarker([n.lat,n.lon],{radius:4,color:'#fff',weight:1.2,fillColor:'#244f7d',fillOpacity:1});
       marker.bindPopup('<b>'+esc(n.id)+'</b><br>Approximate locality anchor<br>Planning links are simulated');
-      marker.on('click',()=>featureInfo({type:'Locality',name:n.id,latitude:n.lat.toFixed(5),longitude:n.lon.toFixed(5),classification:'Approximate demonstration anchor'}));
+      marker.on('click',event=>featureInfo({type:'Locality',kind:'',name:n.id,properties:{administrative_authority:'Not available'},classification:'Approximate demonstration anchor',source:'simulation_data.py',lat:n.lat,lon:n.lon,layer:event.target}));
       marker.addTo(leafletLayers.localities);
       if(active.has('labels')&&leafletMap.getZoom()>=10)marker.bindTooltip(esc(n.id),{direction:'top',offset:[0,-5],opacity:.9});
     });
@@ -135,7 +214,7 @@
     leafletMap.flyTo([n.lat,n.lon],13,{duration:.8});
     const marker=L.circleMarker([n.lat,n.lon],{radius:8,color:'#f0a52b',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(leafletMap);
     marker.bindPopup('<b>'+esc(n.id)+'</b><br>Approximate locality anchor').openPopup();
-    featureInfo({type:'Locality',name:n.id,latitude:n.lat.toFixed(5),longitude:n.lon.toFixed(5),classification:'Approximate demonstration anchor'});
+    featureInfo({type:'Locality',kind:'',name:n.id,properties:{administrative_authority:'Not available'},classification:'Approximate demonstration anchor',source:'simulation_data.py',lat:n.lat,lon:n.lon,layer:marker});
     setTimeout(()=>leafletMap.removeLayer(marker),5000);
   });
   loadMap();
