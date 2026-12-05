@@ -176,7 +176,11 @@ def conflicts_run():
                 conflicts.append({'utility_a':segment['kind'],'edge_a':segment['edge']['id'],
                     'utility_b':other['kind'],'edge_b':other['edge']['id'],
                     'type':'Crossing / overlap' if intersects else 'Clearance below threshold',
-                    'distance_m':round(distance_m,2),'severity':'High' if intersects or distance < clearance_km*0.5 else 'Review'})
+                    'distance_m':round(distance_m,2),'severity':'High' if intersects or distance < clearance_km*0.5 else 'Review',
+                    'coordinates_a':[[NODE_BY_ID[segment['edge']['source']]['lon'],NODE_BY_ID[segment['edge']['source']]['lat']],
+                                    [NODE_BY_ID[segment['edge']['target']]['lon'],NODE_BY_ID[segment['edge']['target']]['lat']]],
+                    'coordinates_b':[[NODE_BY_ID[other['edge']['source']]['lon'],NODE_BY_ID[other['edge']['source']]['lat']],
+                                    [NODE_BY_ID[other['edge']['target']]['lon'],NODE_BY_ID[other['edge']['target']]['lat]]]})
     result = {'clearance_m':clearance,'candidate_segments':len(segments),
         'conflict_count':len(conflicts),'conflicts':conflicts,
         'index':'Shapely STRtree spatial candidate index',
@@ -224,6 +228,10 @@ def resilience_run():
         'reduction_percent':round((before-after)/before*100,1) if before else 0,
         'components_after_failure':groups,'component_count':len(groups),
         'affected_component':next((g for g in groups if sink in g),[]),
+        'failed_edge_coordinates':[[NODE_BY_ID[next(e for e in edges if e['id']==failed)['source']]['lon'],
+                                    NODE_BY_ID[next(e for e in edges if e['id']==failed)['source']]['lat'],
+                                    NODE_BY_ID[next(e for e in edges if e['id']==failed)['target']]['lon'],
+                                    NODE_BY_ID[next(e for e in edges if e['id']==failed)['target']]['lat']],
         'note':'Capacity values and failure scenarios are simulated planning assumptions, not live utility telemetry.'}
     result['analysis_id'] = save_analysis('Resilience','Failure simulation: '+failed,dict(data),result)
     return jsonify(result)
