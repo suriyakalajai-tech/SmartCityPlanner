@@ -34,11 +34,15 @@
     const make=(tag,attrs,parent)=>{const el=document.createElementNS(ns,tag);Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,v));parent.appendChild(el);return el;};
     const layers={grid:$('#mapGrid'),roads:$('#roadLayer'),utilities:$('#utilityLayer'),facilities:$('#facilityLayer'),nodes:$('#nodeLayer')};
     Object.values(layers).forEach(g=>g.replaceChildren());
+    const active=$('input[data-layer]:checked').map(x=>x.dataset.layer);
     const lons=data.nodes.map(n=>n.lon),lats=data.nodes.map(n=>n.lat),minX=Math.min(...lons)-.012,maxX=Math.max(...lons)+.012,minY=Math.min(...lats)-.009,maxY=Math.max(...lats)+.009;
     const xy=(lon,lat)=>({x:65+(lon-minX)/(maxX-minX)*870,y:55+(maxY-lat)/(maxY-minY)*535});
+    const sea=make('path',{d:'M0 0 H1000 V650 H0 Z',class:'map-sea'},layers.grid);
+    make('path',{d:'M0 0 H1000 V650 H0 Z',class:'map-land'},layers.grid);
+    const coastPoints=data.nodes.slice().sort((a,b)=>a.lat-b.lat).filter(n=>n.lon>80.235).map(n=>xy(n.lon,n.lat));
+    if(coastPoints.length>2){const d='M'+coastPoints.map(p=>p.x+','+p.y).join(' L')+' L1000 650 L1000 0 Z';make('path',{d,class:'map-coast-fill'},layers.grid);make('path',{d:'M'+coastPoints.map(p=>p.x+','+p.y).join(' L'),class:'map-coastline'},layers.grid);}
     for(let i=0;i<=10;i++){const x=55+i*89,y=45+i*54;make('line',{x1:x,y1:30,x2:x,y2:620,class:'map-grid-line'},layers.grid);make('line',{x1:35,y1:y,x2:965,y2:y,class:'map-grid-line'},layers.grid);}
     if(active.includes('roads')) data.roads.forEach(edge=>{const a=xy(data.nodes.find(n=>n.id===edge.source).lon,data.nodes.find(n=>n.id===edge.source).lat),b=xy(data.nodes.find(n=>n.id===edge.target).lon,data.nodes.find(n=>n.id===edge.target).lat);const line=make('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'map-road map-feature','data-name':edge.id},layers.roads);line.addEventListener('click',()=>inspect({type:'Road link',name:edge.id,from:edge.source,to:edge.target,'Estimated distance':edge.cost+' km'}));});
-    const active=$$('input[data-layer]:checked').map(x=>x.dataset.layer);
     Object.entries(data.utilities).forEach(([kind,edges])=>{if(!active.includes(kind.toLowerCase()))return;edges.forEach(edge=>{const a=data.nodes.find(n=>n.id===edge.source),b=data.nodes.find(n=>n.id===edge.target),p=xy(a.lon,a.lat),q=xy(b.lon,b.lat);make('line',{x1:p.x,y1:p.y,x2:q.x,y2:q.y,class:'map-utility map-'+kind.toLowerCase()},layers.utilities);});});
     if(active.includes('facilities'))data.facilities.forEach(f=>{const p=xy(f.lon,f.lat),g=make('g',{class:'map-facility','data-name':f.name},layers.facilities);make('circle',{cx:p.x,cy:p.y,r:5},g);const t=make('text',{x:p.x+8,y:p.y-7},g);t.textContent=f.category;g.addEventListener('click',()=>inspect({type:'Facility',name:f.name,category:f.category,locality:f.locality,coordinates:f.lat.toFixed(4)+', '+f.lon.toFixed(4)}));});
     data.nodes.forEach(n=>{const p=xy(n.lon,n.lat),g=make('g',{class:'map-node','data-name':n.id},layers.nodes);make('circle',{cx:p.x,cy:p.y,r:6},g);const t=make('text',{x:p.x+10,y:p.y+4},g);t.textContent=n.id;g.addEventListener('click',()=>inspect({type:'Locality',name:n.id,latitude:n.lat,longitude:n.lon,description:'Geographic anchor in the local demonstration dataset.'}));});
