@@ -8,7 +8,7 @@
   $('#themeToggle')?.addEventListener('click',()=>{const next=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=next;localStorage.setItem('smartcity-theme',next);window.drawCityMap?.();});
   $('#menuToggle')?.addEventListener('click',()=>$('#sidebar')?.classList.toggle('open'));
 
-  let mapData=null,leafletMap=null,selectedNode=null,leafletLayers={};
+  let mapData=null,realGeoData=null,leafletMap=null,selectedNode=null,leafletLayers={};
   function featureInfo(item){
     selectedNode=item.name||null;
     const box=$('#featureInspector');if(!box)return;
@@ -17,13 +17,18 @@
   }
   function fitMap(){
     if(!leafletMap||!mapData)return;
-    const pts=mapData.nodes.filter(n=>n.core).map(n=>[n.lat,n.lon]);
-    if(pts.length)leafletMap.fitBounds(L.latLngBounds(pts).pad(.10),{animate:true});
+    const bounds=leafletLayers.boundary?.getBounds?.();
+    if(bounds?.isValid?.())leafletMap.fitBounds(bounds.pad(.06),{animate:true});
+    else {const pts=mapData.nodes.filter(n=>n.core).map(n=>[n.lat,n.lon]);if(pts.length)leafletMap.fitBounds(L.latLngBounds(pts).pad(.10),{animate:true});}
   }
   function drawMap(){
     if(!leafletMap||!mapData)return;
     Object.values(leafletLayers).forEach(layer=>layer.clearLayers());
-    const active=new Set($$('input[data-layer]:checked').map(x=>x.dataset.layer));
+    const active=new Set($('input[data-layer]:checked').map(x=>x.dataset.layer));
+    if(realGeoData?.available){
+      if(active.has('boundary')&&realGeoData.boundary)L.geoJSON(realGeoData.boundary,{style:{color:'#167b74',weight:3,opacity:.95,fillColor:'#45a99b',fillOpacity:.055,dashArray:'7 5'}}).addTo(leafletLayers.boundary);
+      if(active.has('real-roads')&&realGeoData.roads?.features?.length)L.geoJSON(realGeoData.roads,{style:feature=>{const h=feature.properties?.highway;const major=['motorway','trunk','primary'].includes(h);return {color:major?'#d18a35':'#547c88',weight:major?2.4:1.1,opacity:major?.9:.56};}}).addTo(leafletLayers.realRoads);
+    }
     const nodes=new Map(mapData.nodes.map(n=>[n.id,n]));
     if(active.has('roads'))mapData.roads.forEach(e=>{
       const a=nodes.get(e.source),b=nodes.get(e.target);if(!a||!b)return;
@@ -56,16 +61,17 @@
     if(!$('#cityLeafletMap'))return;
     try{
       if(!window.L)throw new Error('The map library did not load. Check your internet connection and refresh.');
-      const [mr,sr]=await Promise.all([fetch('/api/map'),fetch('/api/summary')]);
+      const [mr,sr,gr]=await Promise.all([fetch('/api/map'),fetch('/api/summary'),fetch('/api/geodata')]);
       if(!mr.ok||!sr.ok)throw new Error('Map service returned '+mr.status+'/'+sr.status);
-      mapData=await mr.json();const summary=await sr.json();
+      mapData=await mr.json();const summary=await sr.json();realGeoData=gr.ok?await gr.json():{available:false};
       if(!Array.isArray(mapData.nodes)||!Array.isArray(mapData.roads)||!mapData.nodes.length)throw new Error('Local simulation data is empty or malformed');
       $('#statLocalities').textContent=summary.localities;const cells=$('#statPlanningCells');if(cells)cells.textContent=summary.planning_cells??0;$('#statRoads').textContent=summary.road_links;$('#statFacilities').textContent=summary.facilities;$('#statUtilities').textContent=summary.utility_segments;
       leafletMap=L.map('cityLeafletMap',{preferCanvas:true,scrollWheelZoom:true,zoomControl:true}).setView([13.05,80.15],9);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>'}).addTo(leafletMap);
-      leafletLayers={roads:L.layerGroup().addTo(leafletMap),utilities:L.layerGroup().addTo(leafletMap),facilities:L.layerGroup().addTo(leafletMap),localities:L.layerGroup().addTo(leafletMap)};
-      window.cityMapData=mapData;window.drawCityMap=drawMap;
-      leafletMap.on('zoomend',drawMap);fitMap();drawMap();
+      leafletLayers={boundary:L.layerGroup().addTo(leafletMap),realRoads:L.layerGroup().addTo(leafletMap),roads:L.layerGroup().addTo(leafletMap),utilities:L.layerGroup().addTo(leafletMap),facilities:L.layerGroup().addTo(leafletMap),localities:L.layerGroup().addTo(leafletMap)};
+      window.cityMapData=mapData;window.realGeoData=realGeoData;window.drawCityMap=drawMap;
+      leafletMap.on('zoomend',drawMap);drawMap();fitMap();
+      const status=$('.data-provenance');if(status)status.textContent=realGeoData?.available?`REAL OSM ROADS · ${Number(realGeoData.edge_count||0).toLocaleString()} SEGMENTS`:'OSM BASEMAP · LOCAL DEMO NETWORK';
       setTimeout(()=>leafletMap.invalidateSize(),180);
     }catch(e){console.error('CMA basemap loading failed:',e);toast('Map could not be loaded: '+e.message);}
   }
