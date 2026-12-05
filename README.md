@@ -83,3 +83,17 @@ The application does not request names, student IDs, email addresses or personal
 - Until those files are installed, the website deliberately falls back to its labelled demonstration network. The presence of OpenStreetMap raster tiles alone does not mean the analysis is using real road data.
 - Utility optimization, underground utility conflict screening and network-capacity resilience still use simulated utility alignments/capacities. They must not be presented as verified underground infrastructure.
 - Import instructions and provenance: [REAL_DATA_IMPORT.md](REAL_DATA_IMPORT.md). OSM data is licensed under ODbL 1.0; attribution is displayed in the map.
+
+
+## Demo walkthrough
+
+1. Open the Geographic Explorer and fit the approximate CMA extent.
+2. Toggle the supplied ward, road, river, lake, flood-risk, metro, bus-stop, healthcare, stormwater, power-line and building layers to show the locally bundled geographic context.
+3. Select a feature to inspect its available attributes and provenance label.
+4. Open Accessibility to demonstrate shortest-path and service-reach analysis on the project's local planning graph.
+5. Open Utility Optimization to demonstrate minimum-cost simulated corridor planning.
+6. Open Conflict Detection to show metre-based spatial clearance screening of simulated utility alignments.
+7. Open Network Resilience to demonstrate connectivity and flow changes under a failure scenario.
+8. Open the 3D viewer and the report generator to present the visual and reporting outputs.
+
+For an honest demo, explain that the supplied map overlays are sampled extracts, the approximate CMA outline is not a legal boundary, and the network algorithms still operate on the local planning graph rather than treating every displayed OSM line as a surveyed network.
