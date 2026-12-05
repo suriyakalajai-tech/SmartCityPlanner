@@ -270,6 +270,7 @@ import * as THREE from './vendor/three.module.js';
     importedRoot.updateMatrixWorld(true);importedBounds.setFromObject(importedRoot);
     importedLoaded=true;importedRoot.visible=true;Object.values(groups).forEach(g=>g.visible=false);
     document.querySelectorAll('[data-import-layer]').forEach(input=>{input.disabled=false;const group=importedGroups[input.dataset.importLayer];if(group)group.visible=input.checked;});
+    const terrainFactor=Number(document.getElementById('terrainExaggeration')?.value||1);importedGroups.terrain.scale.y=terrainFactor;
     const button=document.getElementById('importedSceneButton');if(button)button.disabled=false;
     document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b.dataset.modelView==='imported'));
     const size=importedBounds.getSize(new THREE.Vector3());target.copy(importedBounds.getCenter(new THREE.Vector3()));radius=Math.max(32,Math.max(size.x,size.z)*1.12);theta=.72;phi=.88;cameraUpdate();
@@ -303,7 +304,7 @@ import * as THREE from './vendor/three.module.js';
     const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='PROJECT SIMULATION · APPROXIMATE GEOMETRY';
     setLayerState();
   }));
-  document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{if(!terrainGeometry||!terrainBaseHeights)return;const p=terrainGeometry.attributes.position;const factor=Number(e.target.value);for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
+  document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{const factor=Number(e.target.value);if(terrainGeometry&&terrainBaseHeights){const p=terrainGeometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();}importedGroups.terrain.scale.y=factor;const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
   document.getElementById('resetModel')?.addEventListener('click',()=>{
     theta=.82;phi=.88;if(importedLoaded&&importedRoot.visible&&importedBounds){target.copy(importedBounds.getCenter(new THREE.Vector3()));const size=importedBounds.getSize(new THREE.Vector3());radius=Math.max(32,Math.max(size.x,size.z)*1.12);}else{radius=Math.max(72,extent*1.65);target.set(0,0,0);}cameraUpdate();
   });
