@@ -22,3 +22,19 @@ def test_max_flow():
     capacity={'s':{'a':3,'b':2},'a':{'t':2},'b':{'t':3},'t':{}}
     flow,_=edmonds_karp(capacity,'s','t')
     assert flow==4
+
+
+
+def test_conflict_api_reports_metres_not_kilometres():
+    from app import app
+    client = app.test_client()
+    response = client.post('/api/conflicts', json={
+        'clearance': 1.5,
+        'utilities': ['Water', 'Electricity', 'Drainage']
+    })
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload['clearance_m'] == 1.5
+    assert payload['conflict_count'] == len(payload['conflicts'])
+    # Distances are returned in metres and must be comparable with the input threshold.
+    assert all(0 <= item['distance_m'] < 1.5 for item in payload['conflicts'])
