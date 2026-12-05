@@ -22,6 +22,20 @@ _LOCALITIES = [
 ("Valasaravakkam",13.0400,80.1730),("Ramapuram",13.0250,80.1850),("Madipakkam",12.9620,80.1980),
 ("Nanganallur",12.9810,80.1900),("Keelkattalai",12.9540,80.1850),("Urapakkam",12.8680,80.0800)
 ]
+# Additional CMA-wide anchors (approximate locality centroids; not ward boundaries).
+# Coverage extends beyond the older 50-locality Chennai-core demonstration.
+_LOCALITIES += [
+("Gummidipoondi",13.4070,80.1080),("Ponneri",13.3220,80.1940),("Minjur",13.2790,80.2580),
+("Puzhal",13.1570,80.2040),("Red Hills",13.1880,80.1870),("Thiruninravur",13.1210,80.0340),
+("Tiruvallur",13.1430,79.9080),("Tiruttani",13.1760,79.6160),("Arakkonam",13.0840,79.6700),
+("Sriperumbudur",12.9670,79.9450),("Kanchipuram",12.8340,79.7030),("Walajabad",12.7900,79.8240),
+("Kundrathur",12.9970,80.0970),("Poonamallee",13.0480,80.0950),("Thiruverkadu",13.0720,80.1260),
+("Mangadu",13.0390,80.0610),("Maraimalai Nagar",12.7930,80.0250),("Guduvancheri",12.8450,80.0610),
+("Chengalpattu",12.6920,79.9770),("Uthiramerur",12.6140,79.7580),("Perungalathur",12.9040,80.0860),
+("Vandalur",12.8920,80.0810),("Kelambakkam",12.7870,80.2200),("Thiruporur",12.7260,80.1890),
+("Mamallapuram",12.6260,80.1920),("Kalpakkam",12.5230,80.1600),("ECR Kovalam",12.7900,80.2450),
+("Oragadam",12.8450,79.9990),("Wallajabad",12.7900,79.8240),("Thirumazhisai",13.0520,80.0580)
+]
 NODES = [{"id":n,"lat":lat,"lon":lon,"core":True} for n,lat,lon in _LOCALITIES]
 
 def _km(a,b):
