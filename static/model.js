@@ -237,7 +237,7 @@ import * as THREE from './vendor/three.module.js';
   }
   function loadImportedGlb(arrayBuffer,fileName='Chennai GLB'){
     const {json,bin}=parseGlb(arrayBuffer);
-    Object.values(importedGroups).forEach(g=>{while(g.children.length){const child=g.children.pop();child.geometry?.dispose?.();if(Array.isArray(child.material))child.material.forEach(x=>x.dispose?.());else child.material?.dispose?.();}});
+    Object.values(importedGroups).forEach(g=>{while(g.children.length){const child=g.children[0];g.remove(child);child.geometry?.dispose?.();if(Array.isArray(child.material))child.material.forEach(x=>x.dispose?.());else child.material?.dispose?.();}});
     const nodes=json.nodes||[],meshes=json.meshes||[];
     let meshCount=0,vertexCount=0;
     nodes.forEach(node=>{
@@ -257,7 +257,7 @@ import * as THREE from './vendor/three.module.js';
         const factor=materialDef.pbrMetallicRoughness?.baseColorFactor;
         const color=factor?new THREE.Color(factor[0],factor[1],factor[2]):new THREE.Color(importedPalette[name]||0x9aaabd);
         const mat=new THREE.MeshStandardMaterial({color,roughness:materialDef.pbrMetallicRoughness?.roughnessFactor??.78,metalness:materialDef.pbrMetallicRoughness?.metallicFactor??.02,side:THREE.DoubleSide});
-        const object=new THREE.Mesh(geometry,mat);object.name=name+(meshDef.primitives.length>1?' · '+(pi+1):'');
+        const object=new THREE.Mesh(geometry,mat);object.castShadow=true;object.receiveShadow=true;object.name=name+(meshDef.primitives.length>1?' · '+(pi+1):'');
         object.userData={kind:'Imported Chennai model layer',name,layer,classification:'User-supplied GLB geometry',description:'Imported mesh from '+fileName+'. The source file contains named geometry but no verified geographic coordinate reference system or origin metadata. This object is shown in local model coordinates and is not registered to the GIS map.'};
         parent.add(object);meshCount++;vertexCount+=positions.length/3;
       });
@@ -281,7 +281,7 @@ import * as THREE from './vendor/three.module.js';
   document.getElementById('glbModelFile')?.addEventListener('change',async e=>{
     const file=e.target.files?.[0];if(!file)return;
     const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Loading '+file.name+'…';
-    try{loadImportedGlb(await file.arrayBuffer(),file.name);toast?.('');}
+    try{loadImportedGlb(await file.arrayBuffer(),file.name);}
     catch(error){console.error('GLB import failed',error);if(loadStatus)loadStatus.textContent='Could not load model: '+error.message;}
   });
   document.querySelectorAll('[data-import-layer]').forEach(input=>input.addEventListener('change',()=>{const g=importedGroups[input.dataset.importLayer];if(g)g.visible=input.checked;}));
@@ -305,7 +305,7 @@ import * as THREE from './vendor/three.module.js';
   }));
   document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{if(!terrainGeometry||!terrainBaseHeights)return;const p=terrainGeometry.attributes.position;const factor=Number(e.target.value);for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
   document.getElementById('resetModel')?.addEventListener('click',()=>{
-    theta=.82;phi=.88;radius=Math.max(72,extent*1.65);target.set(0,0,0);cameraUpdate();
+    theta=.82;phi=.88;if(importedLoaded&&importedRoot.visible&&importedBounds){target.copy(importedBounds.getCenter(new THREE.Vector3()));const size=importedBounds.getSize(new THREE.Vector3());radius=Math.max(32,Math.max(size.x,size.z)*1.12);}else{radius=Math.max(72,extent*1.65);target.set(0,0,0);}cameraUpdate();
   });
 
   let pointer=null,moved=false;
