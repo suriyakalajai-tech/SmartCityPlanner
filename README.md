@@ -4,7 +4,8 @@ A GIS-first local-data planning demonstrator for urban accessibility, multi-util
 
 ## Product design
 - Map-first workspace with a compact feature inspector and dedicated analysis pages.
-- Searchable locality anchors, map pan/zoom, selectable features and toggleable road, facility and utility layers.
+- Searchable locality anchors, map pan/zoom, selectable GIS features with attribute inspection, nearby-facility and accessibility actions, overlay opacity, and toggleable road, facility and utility layers.
+- Data Centre catalogue generated from the same local GIS bundle, with record counts, geometry types, source/classification metadata, CRS and validation caveats.
 - Separate pages for accessibility, utility optimization, conflict analysis, resilience, reports and the 3D viewer.
 - Responsive light/dark interface with a restrained engineering-oriented visual system.
 - Real OpenStreetMap basemap tiles via Leaflet (requires internet); all planning overlays and simulation calculations are generated locally and do not depend on live municipal APIs.
@@ -22,6 +23,7 @@ The official expanded Chennai Metropolitan Area is reported as **5,904 km²** an
 
 ## Interface structure
 - City overview with dataset metrics and recent analysis history.
+- Data Centre with a searchable catalogue of supplied GIS extracts and generated planning datasets.
 - Geographic explorer with feature inspection and independently toggleable planning layers.
 - Consistent four-step analysis navigation and parameter/result workflow.
 - Dedicated 3D infrastructure studio and searchable report library.
@@ -89,7 +91,8 @@ The application does not request names, student IDs, email addresses or personal
 
 1. Open the Geographic Explorer and fit the approximate CMA extent.
 2. Toggle the supplied ward, road, river, lake, flood-risk, metro, bus-stop, healthcare, stormwater, power-line and building layers to show the locally bundled geographic context.
-3. Select a feature to inspect its available attributes and provenance label.
+3. Select a road, building, facility, flood record, waterbody, metro/bus feature, utility or boundary to inspect available attributes, provenance and classification. Use the inspector actions to zoom, find nearby facilities or open accessibility analysis from a locality.
+4. Open the Data Centre to review record counts, metadata and validation caveats for the exact bundled layers used by the map.
 4. Open Accessibility to demonstrate shortest-path and service-reach analysis on the project's local planning graph.
 5. Open Utility Optimization to demonstrate minimum-cost simulated corridor planning.
 6. Open Conflict Detection to show metre-based spatial clearance screening of simulated utility alignments.

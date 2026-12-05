@@ -447,6 +447,76 @@ def demo_layers_api():
     return response
 
 
+
+@app.get('/data-centre')
+def data_centre_page():
+    return render_template('data_centre.html', page='data-centre')
+
+
+@app.get('/api/datasets')
+def datasets_api():
+    """Return a live catalogue derived from the same bundled GIS manifest used by the map."""
+    data_path = os.path.join(os.path.dirname(__file__), 'static', 'data', 'demo_layers.json.gz')
+    try:
+        with gzip.open(data_path, 'rt', encoding='utf-8') as handle:
+            payload = json.load(handle)
+    except (OSError, EOFError, json.JSONDecodeError):
+        return jsonify({'available': False, 'error': 'The supplied GIS demo bundle is unavailable.'}), 503
+
+    groups = {
+        'cma': 'Boundaries', 'wards': 'Boundaries', 'roads': 'Transport',
+        'metro': 'Transport', 'bus_stops': 'Transport', 'rivers': 'Environment',
+        'lakes': 'Environment', 'flood_risk': 'Environment', 'facilities': 'Facilities',
+        'stormwater': 'Utilities', 'electricity': 'Utilities',
+        'buildings': 'Buildings', 'proposed_water': 'Utilities'
+    }
+    manifest = payload.get('manifest') or {}
+    datasets = []
+    for key, layer in (payload.get('layers') or {}).items():
+        features = layer.get('features') or []
+        geometries = sorted({(feature.get('geometry') or {}).get('type', 'Unknown') for feature in features})
+        metadata = layer.get('metadata') or {}
+        datasets.append({
+            'id': key, 'name': key.replace('_', ' ').title(),
+            'category': groups.get(key, 'Other'), 'record_count': len(features),
+            'format': 'GeoJSON FeatureCollection', 'geometry_types': geometries,
+            'classification': layer.get('classification') or metadata.get('classification') or 'Supplied sample; see limitations',
+            'source': layer.get('source') or metadata.get('source') or 'Source detail not recorded in layer metadata',
+            'coverage': layer.get('coverage') or metadata.get('coverage') or 'Chennai Metropolitan Area study subset; exact coverage not specified',
+            'date': layer.get('date') or metadata.get('date') or 'Not recorded',
+            'crs': layer.get('crs') or metadata.get('crs') or 'WGS84 longitude / latitude (GeoJSON)',
+            'validation': layer.get('validation') or metadata.get('validation') or 'Bundled sample; inspect source and geometry before operational use',
+            'notice': layer.get('notice') or metadata.get('notice') or ''
+        })
+    nodes = len(NODES)
+    datasets.extend([
+        {'id':'planning-nodes','name':'Locality anchors & generated planning cells','category':'Planning simulation',
+         'record_count':nodes,'format':'JSON API','geometry_types':['Point'],'classification':'Approximate + simulated',
+         'source':'simulation_data.py','coverage':'Wider Chennai Metropolitan Area demonstration anchors',
+         'date':'Generated deterministically at application runtime','crs':'WGS84 longitude / latitude',
+         'validation':'Coordinates are approximate anchors; generated cells are not administrative boundaries'},
+        {'id':'candidate-roads','name':'Candidate planning road links','category':'Planning simulation',
+         'record_count':len(ROAD_PAIRS),'format':'JSON API','geometry_types':['LineString'],
+         'classification':'Simulated','source':'simulation_data.py','coverage':'Connected demonstration graph',
+         'date':'Generated deterministically at application runtime','crs':'WGS84 longitude / latitude',
+         'validation':'Model links and weights are not a surveyed road inventory'},
+        {'id':'demo-facilities','name':'Illustrative service facilities','category':'Facilities',
+         'record_count':len(FACILITIES),'format':'JSON API','geometry_types':['Point'],
+         'classification':'Simulated','source':'simulation_data.py','coverage':'Selected demonstration localities',
+         'date':'Generated deterministically at application runtime','crs':'WGS84 longitude / latitude',
+         'validation':'Facility points and categories are illustrative, not a verified directory'},
+        {'id':'utility-networks','name':'Water, electricity & drainage corridors','category':'Utilities',
+         'record_count':sum(len(utility_edges(k)) for k in UTILITY_COSTS),'format':'JSON API',
+         'geometry_types':['LineString'],'classification':'Simulated','source':'simulation_data.py',
+         'coverage':'Candidate planning graph','date':'Generated deterministically at application runtime',
+         'crs':'WGS84 longitude / latitude',
+         'validation':'Capacity, depth, cost and alignments are simulated planning assumptions'}
+    ])
+    return jsonify({'available': True, 'manifest': manifest, 'datasets': datasets,
+        'totals': {'datasets':len(datasets),'records':sum(item['record_count'] for item in datasets)},
+        'notice': manifest.get('notice') or 'The bundled GIS inventory is a simplified and sampled academic subset. Read each dataset classification before interpreting results.'})
+
+
 @app.get('/api/geodata')
 def geodata_api():
     if not REAL_GEODATA:

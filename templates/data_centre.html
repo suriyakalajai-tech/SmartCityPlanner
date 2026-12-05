@@ -1,0 +1,17 @@
+{% extends 'layout.html' %}
+{% block title %}Data centre · Urban Systems{% endblock %}
+{% block breadcrumb %}Data centre{% endblock %}
+{% block content %}
+<div class="module-intro"><div><div class="eyebrow">CITY INTELLIGENCE / DATA GOVERNANCE</div><h1>Data centre</h1><p>Explore the same bundled GIS layers and local planning datasets that power the Geographic Explorer and analysis modules.</p></div><a class="button button-secondary" href="{{ url_for('workspace') }}#geographic-explorer">← Geographic explorer</a></div>
+<div class="data-centre-kpis">
+ <article class="panel"><span class="metric-label">CATALOGUED DATASETS</span><b id="datasetTotal">—</b><small>Supplied GIS + planning simulation</small></article>
+ <article class="panel"><span class="metric-label">FEATURE RECORDS</span><b id="recordTotal">—</b><small>Counts across listed datasets</small></article>
+ <article class="panel"><span class="metric-label">DATA CLASSIFICATIONS</span><b>3</b><small>Supplied · Approximate · Simulated</small></article>
+</div>
+<section class="panel data-centre-panel">
+ <div class="data-centre-toolbar"><div><div class="eyebrow">DATASET INVENTORY</div><h2>Available layers</h2><p id="catalogueNotice">Loading dataset manifest…</p></div><div class="catalogue-controls"><input id="datasetSearch" type="search" placeholder="Search datasets…" aria-label="Search datasets"><select id="datasetCategory" aria-label="Filter dataset category"><option value="">All categories</option></select></div></div>
+ <div id="datasetCatalogue" class="dataset-catalogue"><div class="catalogue-loading">Reading bundled GIS manifest…</div></div>
+</section>
+<div class="data-integrity-note"><b>How to read this catalogue</b><p>Record counts are read from the deployed local bundle or generated project data. “Not recorded” means the supplied metadata does not provide that value. A dataset being bundled does not establish that it is complete, authoritative or suitable for engineering use. The approximate CMA outline is distinct from the official stated CMA area.</p></div>
+{% endblock %}
+{% block head %}<script defer src="{{ url_for('static', filename='data-centre.js') }}"></script>{% endblock %}
