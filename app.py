@@ -180,7 +180,7 @@ def conflicts_run():
                     'coordinates_a':[[NODE_BY_ID[segment['edge']['source']]['lon'],NODE_BY_ID[segment['edge']['source']]['lat']],
                                     [NODE_BY_ID[segment['edge']['target']]['lon'],NODE_BY_ID[segment['edge']['target']]['lat']]],
                     'coordinates_b':[[NODE_BY_ID[other['edge']['source']]['lon'],NODE_BY_ID[other['edge']['source']]['lat']],
-                                    [NODE_BY_ID[other['edge']['target']]['lon'],NODE_BY_ID[other['edge']['target']]['lat]]]})
+                                    [NODE_BY_ID[other['edge']['target']]['lon'],NODE_BY_ID[other['edge']['target']]['lat]]})
     result = {'clearance_m':clearance,'candidate_segments':len(segments),
         'conflict_count':len(conflicts),'conflicts':conflicts,
         'index':'Shapely STRtree spatial candidate index',
