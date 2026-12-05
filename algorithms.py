@@ -50,11 +50,13 @@ def alternative_path(graph, source, target):
 def kruskal(nodes, edges):
     parent = {node: node for node in nodes}
     rank = {node: 0 for node in nodes}
+
     def find(node):
         while parent[node] != node:
             parent[node] = parent[parent[node]]
             node = parent[node]
         return node
+
     selected, total = [], 0.0
     for edge in sorted(edges, key=lambda item: float(item['cost'])):
         a, b = edge['source'], edge['target']
