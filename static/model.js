@@ -5,7 +5,20 @@ import * as THREE from './vendor/three.module.js';
  const scene=new THREE.Scene();scene.background=new THREE.Color(0xe3edf1);scene.fog=new THREE.Fog(0xe3edf1,32,75);
  const camera=new THREE.PerspectiveCamera(42,1,.1,180);
  let radius=25,theta=.78,phi=1.05,target=new THREE.Vector3(0,.6,0);
- const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;host.replaceChildren(renderer.domElement);
+ let renderer;
+ try{
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  host.replaceChildren(renderer.domElement);
+ }catch(error){
+  console.error('3D viewer initialization failed:',error);
+  host.innerHTML='<div style="padding:28px;color:var(--ink);font:12px/1.6 system-ui">The 3D viewer could not start because WebGL is unavailable or blocked in this browser. Try enabling hardware acceleration or opening the page in a supported browser.</div>';
+  if(selection)selection.textContent='3D rendering unavailable in this browser.';
+  return;
+ }
  scene.add(new THREE.HemisphereLight(0xf3f8ff,0x66746d,2));
  const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-12,22,12);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
  const fill=new THREE.DirectionalLight(0x8cc9e8,.75);fill.position.set(14,9,-12);scene.add(fill);
