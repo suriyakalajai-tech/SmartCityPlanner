@@ -13,12 +13,33 @@
   <article class="metric-card"><span class="metric-label">FACILITIES</span><b id="statFacilities">—</b><small>Illustrative service locations</small></article>
   <article class="metric-card"><span class="metric-label">UTILITY SEGMENTS</span><b id="statUtilities">—</b><small>Water, electricity and drainage</small></article>
 </section>
-<div class="explorer-heading" id="geographic-explorer"><div><div class="eyebrow">SPATIAL WORKSPACE</div><h2>Geographic explorer</h2><p>Real-world basemap with independently simulated planning overlays.</p></div><span class="data-provenance"><i></i> BASEMAP + LOCAL SIMULATION</span></div>
+<div class="explorer-heading" id="geographic-explorer"><div><div class="eyebrow">SPATIAL WORKSPACE</div><h2>Geographic explorer</h2><p>Supplied local GIS layers alongside clearly labelled planning simulations.</p></div><span class="data-provenance"><i></i> BASEMAP + LOCAL SIMULATION</span></div>
 <div class="workspace-grid">
   <section class="map-panel panel">
     <div class="panel-toolbar"><div><b>Chennai metropolitan map</b><small>Search, zoom and select a geographic feature</small></div><div class="map-toolbar-actions"><input id="localitySearch" class="map-search" list="localityOptions" placeholder="Search locality…" aria-label="Search locality"><datalist id="localityOptions">{% for n in node_names %}<option value="{{ n }}">{% endfor %}</datalist><button class="tool-button active" data-map-action="fit">Fit area</button><button class="tool-button" data-map-action="reset">Reset layers</button></div></div>
-    <div class="map-wrap"><div id="cityLeafletMap" role="application" aria-label="Interactive OpenStreetMap of Chennai Metropolitan Area"></div><div class="map-legend"><span><i class="legend-road"></i>Candidate roads</span><span><i class="legend-water"></i>Water</span><span><i class="legend-power"></i>Electricity</span><span><i class="legend-drain"></i>Drainage</span><span><i class="legend-facility"></i>Facilities</span></div><div class="map-attribution">Basemap and mapped roads © OpenStreetMap contributors · Demo utility overlays are simulated</div></div>
-    <div class="layer-bar"><b>Map layers</b><label><input type="checkbox" data-layer="real-roads" checked> Mapped roads</label><label><input type="checkbox" data-layer="boundary" checked> CMA boundary</label><label><input type="checkbox" data-layer="roads"> Simulated links</label><label><input type="checkbox" data-layer="facilities" checked> Demo facilities</label><label><input type="checkbox" data-layer="water"> Simulated water</label><label><input type="checkbox" data-layer="electricity"> Simulated electricity</label><label><input type="checkbox" data-layer="drainage"> Simulated drainage</label><label><input type="checkbox" data-layer="labels" checked> Labels</label></div>
+    <div class="map-wrap"><div id="cityLeafletMap" role="application" aria-label="Interactive OpenStreetMap of Chennai Metropolitan Area"></div><div class="map-legend"><span><i class="legend-road"></i>Candidate roads</span><span><i class="legend-water"></i>Water</span><span><i class="legend-power"></i>Electricity</span><span><i class="legend-drain"></i>Drainage</span><span><i class="legend-facility"></i>Facilities</span></div><div class="map-attribution">Basemap © OpenStreetMap contributors · Supplied GIS extracts and simulated planning overlays are identified separately</div></div>
+    <div class="layer-bar"><b>Supplied GIS layers</b>
+      <label><input type="checkbox" data-layer="cma" checked> Approx. CMA boundary</label>
+      <label><input type="checkbox" data-layer="wards" checked> Sample GCC wards (60)</label>
+      <label><input type="checkbox" data-layer="supplied-roads"> OSM road sample</label>
+      <label><input type="checkbox" data-layer="rivers"> Rivers</label>
+      <label><input type="checkbox" data-layer="lakes"> Lakes / waterbodies</label>
+      <label><input type="checkbox" data-layer="flood-risk"> Historical flood-risk spots</label>
+      <label><input type="checkbox" data-layer="metro"> Metro corridors</label>
+      <label><input type="checkbox" data-layer="bus-stops"> Bus stops</label>
+      <label><input type="checkbox" data-layer="public-facilities"> Healthcare facilities</label>
+      <label><input type="checkbox" data-layer="stormwater-mapped"> Mapped stormwater</label>
+      <label><input type="checkbox" data-layer="power-lines"> Mapped power lines</label>
+      <label><input type="checkbox" data-layer="buildings"> Sample buildings</label>
+      <label><input type="checkbox" data-layer="proposed-water"> Proposed water (simulation)</label>
+      <label><input type="checkbox" data-layer="roads"> Simulated planning links</label>
+      <label><input type="checkbox" data-layer="facilities" checked> Demo facilities</label>
+      <label><input type="checkbox" data-layer="water"> Simulated water</label>
+      <label><input type="checkbox" data-layer="electricity"> Simulated electricity</label>
+      <label><input type="checkbox" data-layer="drainage"> Simulated drainage</label>
+      <label><input type="checkbox" data-layer="labels" checked> Locality labels</label>
+      <small id="datasetStatus" class="dataset-status">Loading supplied GIS dataset summary…</small>
+    </div>
   </section>
   <aside class="inspector-column">
     <section class="panel inspector-panel"><div class="panel-title-row"><div><div class="eyebrow">FEATURE INSPECTOR</div><h2>Selected feature</h2></div><span class="subtle-tag">LOCAL DATA</span></div><div id="featureInspector" class="empty-inspector"><span class="empty-icon">◎</span><b>Select a map feature</b><p>Choose a locality or facility to inspect its attributes and geographic position.</p></div></section>

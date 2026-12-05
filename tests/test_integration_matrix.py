@@ -156,3 +156,13 @@ def test_resilience_page_contains_valid_connection_choices(client):
     assert response.status_code == 200
     assert b'name="failed_edge"' in response.data
     assert b'value="U1"' in response.data
+
+def test_supplied_demo_gis_bundle_is_available_and_provenance_is_explicit(client):
+    response = client.get("/api/demo-layers")
+    assert response.status_code == 200
+    payload = response.get_json()
+    assert payload["available"] is True
+    assert payload["manifest"]["layers"]["wards"]["feature_count"] == 60
+    assert payload["layers"]["wards"]["type"] == "FeatureCollection"
+    assert payload["layers"]["proposed_water"]["classification"] == "simulated"
+    assert "approximate" in payload["layers"]["cma"]["note"].lower()
