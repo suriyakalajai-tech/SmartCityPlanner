@@ -46,6 +46,10 @@ import * as THREE from './vendor/three.module.js';
     facilities:new THREE.Group(),water:new THREE.Group(),electricity:new THREE.Group(),
     drainage:new THREE.Group(),context:new THREE.Group()};
   Object.values(groups).forEach(g=>scene.add(g));
+  const importedRoot=new THREE.Group();importedRoot.name='Imported Chennai source model';importedRoot.visible=false;scene.add(importedRoot);
+  const importedGroups={terrain:new THREE.Group(),buildings:new THREE.Group(),water:new THREE.Group(),roads:new THREE.Group(),rail:new THREE.Group(),facilities:new THREE.Group(),utilities:new THREE.Group(),environment:new THREE.Group(),recreation:new THREE.Group()};
+  Object.entries(importedGroups).forEach(([key,g])=>{g.name='Imported '+key;importedRoot.add(g);});
+  let importedLoaded=false,importedBounds=null;
 
   const box=(parent,name,x,y,z,w,h,d,mat,userData={})=>{
     const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
@@ -189,6 +193,99 @@ import * as THREE from './vendor/three.module.js';
     const count=document.getElementById('modelBuildings');if(count)count.textContent=added;
   }
 
+
+  const importedPalette={
+    Terrain:0x8db79a,Buildings:0xd6e0e9,Water:0x279fdf,Trails:0xa5b6c6,Roads:0x66798d,
+    Rail:0xd79a35,Airports:0xe3ad4c,Piers:0xb8895d,'Sports fields':0x75a981,
+    'Sports courts':0x8b7ac6,'Swimming pools':0x35aee0,'Running tracks':0xd58a5b,
+    'Power lines':0xe3a12c,Cranes:0xe3a12c,'Tanks and chimneys':0x8799ad,
+    Wetlands:0x4e9b87,'Sand and beaches':0xe5c58d,Landfills:0x8c9b91,
+    'Slipways and marinas':0x268bb3,Substations:0xdba13b,'Dog parks and riding arenas':0x78a987
+  };
+  function importedLayerFor(name){
+    if(name==='Terrain')return 'terrain';if(name==='Buildings')return 'buildings';if(name==='Water'||name==='Piers'||name==='Slipways and marinas')return 'water';
+    if(name==='Trails'||name==='Roads')return 'roads';if(name==='Rail')return 'rail';if(name==='Power lines')return 'utilities';
+    if(['Wetlands','Sand and beaches','Landfills'].includes(name))return 'environment';
+    if(['Sports fields','Sports courts','Swimming pools','Running tracks','Dog parks and riding arenas'].includes(name))return 'recreation';
+    return 'facilities';
+  }
+  function glbAccessor(json,bin,index){
+    const a=json.accessors[index],v=json.bufferViews[a.bufferView],offset=(v.byteOffset||0)+(a.byteOffset||0),count=a.count;
+    const components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type]||3;
+    const bytes={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4}[a.componentType];
+    const Ctor={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array}[a.componentType];
+    if(!Ctor||!bytes)throw new Error('Unsupported GLB accessor component type.');
+    const stride=v.byteStride||components*bytes;
+    if(stride===components*bytes)return new Ctor(bin,offset,count*components);
+    const out=new Ctor(count*components);const view=new DataView(bin);
+    for(let i=0;i<count;i++)for(let c=0;c<components;c++){
+      const at=offset+i*stride+c*bytes;
+      const value=a.componentType===5126?view.getFloat32(at,true):a.componentType===5125?view.getUint32(at,true):a.componentType===5123?view.getUint16(at,true):a.componentType===5121?view.getUint8(at):a.componentType===5122?view.getInt16(at,true):view.getInt8(at);
+      out[i*components+c]=value;
+    }
+    return out;
+  }
+  function parseGlb(arrayBuffer){
+    const view=new DataView(arrayBuffer);if(view.getUint32(0,true)!==0x46546c67)throw new Error('This file is not a valid GLB model.');
+    let offset=12,json=null,bin=null;
+    while(offset+8<=arrayBuffer.byteLength){const length=view.getUint32(offset,true),type=view.getUint32(offset+4,true);offset+=8;
+      if(type===0x4e4f534a)json=JSON.parse(new TextDecoder().decode(new Uint8Array(arrayBuffer,offset,length)));
+      else if(type===0x004e4942)bin=arrayBuffer.slice(offset,offset+length);offset+=length;}
+    if(!json||!bin)throw new Error('The GLB file is missing its JSON or geometry data.');
+    if((json.asset?.version||'')!=='2.0')throw new Error('Only GLB 2.0 models are supported.');
+    return {json,bin};
+  }
+  function loadImportedGlb(arrayBuffer,fileName='Chennai GLB'){
+    const {json,bin}=parseGlb(arrayBuffer);
+    Object.values(importedGroups).forEach(g=>{while(g.children.length){const child=g.children.pop();child.geometry?.dispose?.();if(Array.isArray(child.material))child.material.forEach(x=>x.dispose?.());else child.material?.dispose?.();}});
+    const nodes=json.nodes||[],meshes=json.meshes||[];
+    let meshCount=0,vertexCount=0;
+    nodes.forEach(node=>{
+      if(node.mesh===undefined)return;
+      const meshDef=meshes[node.mesh],name=String(node.name||meshDef?.name||'Imported geometry');
+      const layer=importedLayerFor(name),parent=importedGroups[layer];
+      (meshDef.primitives||[]).forEach((primitive,pi)=>{
+        if(primitive.mode!==undefined&&primitive.mode!==4) return;
+        const posIndex=primitive.attributes?.POSITION;if(posIndex===undefined)return;
+        const positions=glbAccessor(json,bin,posIndex);const geometry=new THREE.BufferGeometry();
+        geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+        if(primitive.attributes.NORMAL!==undefined)geometry.setAttribute('normal',new THREE.BufferAttribute(glbAccessor(json,bin,primitive.attributes.NORMAL),3));
+        if(primitive.indices!==undefined)geometry.setIndex(new THREE.BufferAttribute(glbAccessor(json,bin,primitive.indices),1));
+        else geometry.setDrawRange(0,positions.length/3);
+        if(!geometry.attributes.normal)geometry.computeVertexNormals();
+        const materialDef=json.materials?.[primitive.material]||{};
+        const factor=materialDef.pbrMetallicRoughness?.baseColorFactor;
+        const color=factor?new THREE.Color(factor[0],factor[1],factor[2]):new THREE.Color(importedPalette[name]||0x9aaabd);
+        const mat=new THREE.MeshStandardMaterial({color,roughness:materialDef.pbrMetallicRoughness?.roughnessFactor??.78,metalness:materialDef.pbrMetallicRoughness?.metallicFactor??.02,side:THREE.DoubleSide});
+        const object=new THREE.Mesh(geometry,mat);object.name=name+(meshDef.primitives.length>1?' · '+(pi+1):'');
+        object.userData={kind:'Imported Chennai model layer',name,layer,classification:'User-supplied GLB geometry',description:'Imported mesh from '+fileName+'. The source file contains named geometry but no verified geographic coordinate reference system or origin metadata. This object is shown in local model coordinates and is not registered to the GIS map.'};
+        parent.add(object);meshCount++;vertexCount+=positions.length/3;
+      });
+    });
+    importedRoot.scale.setScalar(650);importedRoot.position.set(0,0,0);importedRoot.updateMatrixWorld(true);
+    importedBounds=new THREE.Box3().setFromObject(importedRoot);
+    if(importedBounds.isEmpty())throw new Error('The GLB did not contain any supported triangle meshes.');
+    const center=importedBounds.getCenter(new THREE.Vector3());
+    importedRoot.position.x-=center.x;importedRoot.position.z-=center.z;importedRoot.position.y-=importedBounds.min.y-.06;
+    importedRoot.updateMatrixWorld(true);importedBounds.setFromObject(importedRoot);
+    importedLoaded=true;importedRoot.visible=true;Object.values(groups).forEach(g=>g.visible=false);
+    document.querySelectorAll('[data-import-layer]').forEach(input=>{input.disabled=false;const group=importedGroups[input.dataset.importLayer];if(group)group.visible=input.checked;});
+    const button=document.getElementById('importedSceneButton');if(button)button.disabled=false;
+    document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b.dataset.modelView==='imported'));
+    const size=importedBounds.getSize(new THREE.Vector3());target.copy(importedBounds.getCenter(new THREE.Vector3()));radius=Math.max(32,Math.max(size.x,size.z)*1.12);theta=.72;phi=.88;cameraUpdate();
+    const status=document.getElementById('modelDataStatus');if(status)status.textContent='Loaded '+meshCount+' named geometry layer(s), '+vertexCount.toLocaleString()+' vertices from '+fileName+'. Geographic alignment is not available in the source metadata.';
+    const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='IMPORTED SOURCE MODEL · LOCAL COORDINATES';
+    const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Imported '+meshCount+' geometry layers · not geographically aligned';
+    if(selection)selection.innerHTML='<b>'+String(fileName).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><p>Imported source geometry. Named layers are independently switchable. Geographic registration was not supplied, so this scene is not aligned to the project map.</p>';
+  }
+  document.getElementById('glbModelFile')?.addEventListener('change',async e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Loading '+file.name+'…';
+    try{loadImportedGlb(await file.arrayBuffer(),file.name);toast?.('');}
+    catch(error){console.error('GLB import failed',error);if(loadStatus)loadStatus.textContent='Could not load model: '+error.message;}
+  });
+  document.querySelectorAll('[data-import-layer]').forEach(input=>input.addEventListener('change',()=>{const g=importedGroups[input.dataset.importLayer];if(g)g.visible=input.checked;}));
+
   function setLayerState(){
     document.querySelectorAll('[data-model-layer]').forEach(input=>{
       const group=groups[input.dataset.modelLayer];if(group)group.visible=input.checked;
@@ -198,9 +295,12 @@ import * as THREE from './vendor/three.module.js';
   document.querySelectorAll('[data-model-view]').forEach(button=>button.addEventListener('click',()=>{
     const view=button.dataset.modelView;
     document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b===button));
+    if(view==='imported'&&importedLoaded){importedRoot.visible=true;Object.values(groups).forEach(g=>g.visible=false);document.getElementById('modelSceneStatus').textContent='IMPORTED SOURCE MODEL · LOCAL COORDINATES';return;}
+    importedRoot.visible=false;Object.values(groups).forEach(g=>g.visible=true);
     if(view==='surface'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['terrain','roads','buildings','facilities','context'].includes(x.dataset.modelLayer));}
     else if(view==='underground'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['roads','water','electricity','drainage','context'].includes(x.dataset.modelLayer));}
     else {document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=true);}
+    const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='PROJECT SIMULATION · APPROXIMATE GEOMETRY';
     setLayerState();
   }));
   document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{if(!terrainGeometry||!terrainBaseHeights)return;const p=terrainGeometry.attributes.position;const factor=Number(e.target.value);for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
@@ -226,7 +326,7 @@ import * as THREE from './vendor/three.module.js';
     const r=renderer.domElement.getBoundingClientRect();
     mouse.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
     ray.setFromCamera(mouse,camera);
-    const targets=Object.values(groups).filter(g=>g.visible);
+    const targets=[...Object.values(groups),...(importedRoot.visible?[importedRoot]:[])].filter(g=>g.visible);
     const hit=ray.intersectObjects(targets,true).find(h=>h.object.userData?.kind||h.object.userData?.description);
     if(hit&&selection){
       const d=hit.object.userData;try{localStorage.setItem('smartcity-selected-feature',JSON.stringify({name:d.name||hit.object.name,type:d.kind||'3D feature',locality:d.locality,lat:d.lat,lon:d.lon}));}catch(e){}selection.innerHTML='<b>'+String(d.name||d.kind||hit.object.name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><p>'+String(d.description||'Project demonstration geometry.').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</p>';
@@ -240,10 +340,11 @@ import * as THREE from './vendor/three.module.js';
       const data=await response.json();
       if(!Array.isArray(data.nodes)||!Array.isArray(data.roads))throw new Error('Planning data is incomplete.');
       buildCity(data);
+      const initialStatus=document.getElementById('modelLoadStatus');if(initialStatus)initialStatus.textContent='Project simulation ready · choose Load Chennai GLB to open your supplied model';
       try{const geoResponse=await fetch('/api/demo-layers');if(geoResponse.ok){const geo=await geoResponse.json();addSuppliedBuildings(geo.layers?.buildings);}}catch(e){console.warn('Supplied building footprints unavailable',e);}
       try{const selected=JSON.parse(localStorage.getItem('smartcity-selected-feature')||'null');const key=selected?.locality||selected?.name;const p=nodePositions.get(key);if(p){target.set(p.x,0,p.z);radius=Math.max(18,extent*.42);cameraUpdate();if(selection)selection.innerHTML='<b>'+String(selected.name||key).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))+'</b><p>Map selection synchronised. Coordinates and attributes remain subject to the selected feature classification.</p>';}}catch(e){}
       const status=document.getElementById('modelDataStatus');
-      if(status)status.textContent='Loaded from the same local node and network dataset used by the analysis modules. Geometry and building masses are illustrative.';
+      if(status)status.textContent='Project simulation loaded. Use “Load Chennai GLB” to inspect the separate source model; its geographic registration is not provided.';
     }catch(error){
       console.error('3D city model failed:',error);
       if(selection)selection.textContent='3D model could not load the project dataset: '+error.message;
