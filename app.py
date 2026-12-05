@@ -134,11 +134,20 @@ def conflicts_run():
     from shapely.geometry import LineString
     from shapely.strtree import STRtree
     data = request.get_json(silent=True) or request.form
-    clearance = max(0.1, min(float(data.get('clearance',1.5)), 10.0))
-    kinds = data.get('utilities') or ['Water','Electricity','Drainage']
+    try:
+        clearance = float(data.get('clearance',1.5))
+    except (TypeError,ValueError):
+        return jsonify({'error':'Clearance must be a number between 0.1 and 10 metres.'}), 400
+    if not math.isfinite(clearance) or not 0.1 <= clearance <= 10:
+        return jsonify({'error':'Clearance must be between 0.1 and 10 metres.'}), 400
+    kinds = data.get('utilities', ['Water','Electricity','Drainage'])
     if isinstance(kinds,str):
         kinds = [kinds]
-    kinds = [k for k in kinds if k in UTILITY_COSTS]
+    if not isinstance(kinds,list):
+        return jsonify({'error':'Choose at least two valid utility networks.'}), 400
+    kinds = list(dict.fromkeys(kinds))
+    if len(kinds) < 2 or any(k not in UTILITY_COSTS for k in kinds):
+        return jsonify({'error':'Choose at least two valid utility networks.'}), 400
     segments = []
     for kind in kinds:
         for edge in utility_edges(kind):
