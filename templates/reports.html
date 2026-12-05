@@ -1,0 +1,8 @@
+{% extends 'layout.html' %}
+{% block title %}Reports · Urban Systems{% endblock %}
+{% block breadcrumb %}Reports{% endblock %}
+{% block content %}
+<div class="page-heading"><div><div class="eyebrow">DELIVERABLES</div><h1>Report generator</h1><p>Review saved analysis runs and export concise, reproducible reports.</p></div><a class="button button-secondary" href="{{ url_for('reports_csv') }}">Download all CSV ↓</a></div>
+<div class="report-intro panel"><div><div class="eyebrow">REPORT CONTENT</div><h2>What each report contains</h2><p>Analysis title, timestamp, selected inputs, algorithm outputs, key metrics and a clear note describing simulated data limitations.</p></div><div class="report-format"><span>PDF</span><span>CSV</span></div></div>
+<section class="panel table-panel"><div class="panel-title-row"><div><div class="eyebrow">ANALYSIS HISTORY</div><h2>Saved reports <span class="count-pill">{{ analyses|length }}</span></h2></div></div><div class="table-scroll"><table><thead><tr><th>Analysis</th><th>Module</th><th>Date created</th><th>Report</th></tr></thead><tbody>{% for a in analyses %}<tr><td><b>{{ a.title }}</b><small class="table-sub">Record #{{ a.id }}</small></td><td>{{ a.module }}</td><td>{{ a.created_at[:16].replace('T',' ') }}</td><td><form method="post" action="{{ url_for('report_pdf',analysis_id=a.id) }}"><button class="button button-small button-secondary">Download PDF ↓</button></form></td></tr>{% else %}<tr><td colspan="4" class="empty-cell">No saved analyses yet. Run a module to create your first report.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}
