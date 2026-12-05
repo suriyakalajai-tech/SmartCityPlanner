@@ -199,6 +199,7 @@ import * as THREE from './vendor/three.module.js';
       const data=await response.json();
       if(!Array.isArray(data.nodes)||!Array.isArray(data.roads))throw new Error('Planning data is incomplete.');
       buildCity(data);
+      try{const selected=JSON.parse(localStorage.getItem('smartcity-selected-feature')||'null');const key=selected?.locality||selected?.name;const p=nodePositions.get(key);if(p){target.set(p.x,0,p.z);radius=Math.max(18,extent*.42);cameraUpdate();if(selection)selection.innerHTML='<b>'+String(selected.name||key).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))+'</b><p>Map selection synchronised. Coordinates and attributes remain subject to the selected feature classification.</p>';}}catch(e){}
       const status=document.getElementById('modelDataStatus');
       if(status)status.textContent='Loaded from the same local node and network dataset used by the analysis modules. Geometry and building masses are illustrative.';
     }catch(error){
