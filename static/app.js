@@ -27,7 +27,7 @@
     const active=new Set($('input[data-layer]:checked').map(x=>x.dataset.layer));
     if(realGeoData?.available){
       if(active.has('boundary')&&realGeoData.boundary)L.geoJSON(realGeoData.boundary,{style:{color:'#167b74',weight:3,opacity:.95,fillColor:'#45a99b',fillOpacity:.055,dashArray:'7 5'}}).addTo(leafletLayers.boundary);
-      if(active.has('real-roads')&&realGeoData.roads?.features?.length)L.geoJSON(realGeoData.roads,{style:feature=>{const h=feature.properties?.highway;const major=['motorway','trunk','primary'].includes(h);return {color:major?'#d18a35':'#547c88',weight:major?2.4:1.1,opacity:major?.9:.56};}}).addTo(leafletLayers.realRoads);
+      if(active.has('real-roads')&&realGeoData.roads?.features?.length)L.geoJSON(realGeoData.roads,{style:feature=>{const h=feature.properties?.highway;const major=['motorway','trunk','primary'].includes(h);return {color:major?'#d18a35':'#547c88',weight:major ? 2.4 : 1.1,opacity:major ? 0.9 : 0.56};}}).addTo(leafletLayers.realRoads);
     }
     const nodes=new Map(mapData.nodes.map(n=>[n.id,n]));
     if(active.has('roads'))mapData.roads.forEach(e=>{
