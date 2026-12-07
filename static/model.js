@@ -54,6 +54,7 @@ import * as THREE from './vendor/three.module.js';
   Object.entries(integratedUtilityGroups).forEach(([key,g])=>{g.name='Integrated underground '+key+' network';importedRoot.add(g);});
   let importedLoaded=false,importedBounds=null,projectData=null;
   let undergroundMode='hidden';
+  let undergroundDepthExaggeration=120;
   const undergroundCutPlane=new THREE.Plane(new THREE.Vector3(1,0,0),0);
   let undergroundCutX=0;
 
@@ -380,9 +381,9 @@ import * as THREE from './vendor/three.module.js';
       return hits.length?hits[0].point.y/Math.max(.0001,importedRoot.scale.y):0;
     };
     const configs=[
-      {key:'water',name:'Water',color:0x1598df,radius:.105},
-      {key:'electricity',name:'Electricity',color:0xf2a51a,radius:.065},
-      {key:'drainage',name:'Drainage',color:0x16a085,radius:.125}
+      {key:'water',name:'Water',color:0x1598df,radius:.045},
+      {key:'electricity',name:'Electricity',color:0xf2a51a,radius:.03},
+      {key:'drainage',name:'Drainage',color:0x16a085,radius:.05}
     ];
     configs.forEach(config=>{
       const edges=data.utilities?.[config.name]||[];
@@ -400,7 +401,7 @@ import * as THREE from './vendor/three.module.js';
         const a=nodePositions.get(edge.source),b=nodePositions.get(edge.target);
         if(!a||!b)return;
         const depthMetres=Number(edge.depth)||({Water:2.2,Electricity:1.1,Drainage:2.8}[config.name]);
-        const depthUnits=depthMetres*(geoTransform?.scale||1)/1000;
+        const depthUnits=depthMetres*undergroundDepthExaggeration*(geoTransform?.scale||1)/1000;
         const start=new THREE.Vector3(a.x,surfaceYAt(a.x,a.z)-depthUnits,a.z);
         const end=new THREE.Vector3(b.x,surfaceYAt(b.x,b.z)-depthUnits,b.z);
         direction.subVectors(end,start);
@@ -580,6 +581,11 @@ import * as THREE from './vendor/three.module.js';
     applyUndergroundMode(button.dataset.undergroundMode);setLayerState();
   }));
   document.getElementById('undergroundCutPosition')?.addEventListener('input',event=>updateUndergroundCut(event.target.value));
+  document.getElementById('undergroundDepthExaggeration')?.addEventListener('input',event=>{
+    undergroundDepthExaggeration=Number(event.target.value)||120;
+    const output=document.getElementById('undergroundDepthExaggerationValue');if(output)output.textContent=undergroundDepthExaggeration+'×';
+    if(importedLoaded)buildIntegratedUtilities(projectData);
+  });
   document.querySelectorAll('[data-model-view]').forEach(button=>button.addEventListener('click',()=>{
     const view=button.dataset.modelView;
     document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b===button));
@@ -637,7 +643,7 @@ import * as THREE from './vendor/three.module.js';
       const d=hit.object.userData;
       if(d.kind==='Underground utility network'&&Number.isInteger(hit.instanceId)){
         const edge=d.edges?.[hit.instanceId];
-        if(edge){selection.innerHTML='<b>'+d.utility+' network segment</b><p>Connection: '+String(edge.from)+' → '+String(edge.to)+'<br>Depth: '+Number(edge.depth).toFixed(2)+' m (simulated)<br>Relative cost: '+Number(edge.cost||0).toFixed(2)+'<br>Capacity assumption: '+Number(edge.capacity||0)+'<br><br>Demonstration corridor; not a verified municipal asset.</p>';return;}
+        if(edge){selection.innerHTML='<b>'+d.utility+' network segment</b><p>Connection: '+String(edge.from)+' → '+String(edge.to)+'<br>Depth: '+Number(edge.depth).toFixed(2)+' m (simulated)<br>Display exaggeration: '+undergroundDepthExaggeration+'× (visual only)<br>Relative cost: '+Number(edge.cost||0).toFixed(2)+'<br>Capacity assumption: '+Number(edge.capacity||0)+'<br><br>Demonstration corridor; not a verified municipal asset.</p>';return;}
       }
       try{localStorage.setItem('smartcity-selected-feature',JSON.stringify({name:d.name||hit.object.name,type:d.kind||'3D feature',locality:d.locality,lat:d.lat,lon:d.lon}));}catch(e){}
       selection.innerHTML='<b>'+String(d.name||d.kind||hit.object.name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><p>'+String(d.description||'Project demonstration geometry.').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</p>';
