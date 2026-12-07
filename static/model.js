@@ -294,6 +294,11 @@ import * as THREE from './vendor/three.module.js';
     }
     return colors;
   }
+  function refreshImportedBounds(){
+    importedBounds=new THREE.Box3();
+    Object.values(importedGroups).forEach(group=>importedBounds.union(new THREE.Box3().setFromObject(group)));
+    return importedBounds;
+  }
   function loadImportedGlb(arrayBuffer,fileName='Chennai GLB'){
     const {json,bin}=parseGlb(arrayBuffer);
     const rootNode=(json.nodes||[]).find(n=>n.name==='Chennai')||(json.nodes||[]).find(n=>n.extras?.bounds);
@@ -345,11 +350,11 @@ import * as THREE from './vendor/three.module.js';
       });
     });
     importedRoot.position.set(0,0,0);importedRoot.visible=true;importedRoot.updateMatrixWorld(true);
-    importedBounds=new THREE.Box3().setFromObject(importedRoot);
+    refreshImportedBounds();
     if(importedBounds.isEmpty())throw new Error('The GLB did not contain any supported triangle meshes.');
     importedLoaded=true;
     buildIntegratedUtilities(projectData);
-    importedBounds.setFromObject(importedRoot);
+    refreshImportedBounds();
     document.querySelectorAll('[data-import-layer]').forEach(input=>{input.disabled=false;const group=importedGroups[input.dataset.importLayer];if(group)group.visible=input.checked;});
     activateImportedBase(false);
     const button=document.getElementById('importedSceneButton');if(button)button.disabled=false;
@@ -452,7 +457,7 @@ import * as THREE from './vendor/three.module.js';
     if(!importedLoaded||!importedBounds)return;
     // Lock the cut plane to the imported GLB's actual X bounds, not the
     // separate project simulation's extent.
-    importedBounds.setFromObject(importedRoot);
+    refreshImportedBounds();
     const minX=importedBounds.min.x,maxX=importedBounds.max.x;
     if(!Number.isFinite(minX)||!Number.isFinite(maxX)||maxX<=minX)return;
     const slider=document.getElementById('undergroundCutPosition');
@@ -476,7 +481,7 @@ import * as THREE from './vendor/three.module.js';
 
   function fitImportedModel(){
     if(!importedLoaded||!importedBounds)return;
-    importedBounds.setFromObject(importedRoot);
+    refreshImportedBounds();
     const size=importedBounds.getSize(new THREE.Vector3());
     target.copy(importedBounds.getCenter(new THREE.Vector3()));
     const span=Math.max(size.x,size.z,size.y*1.4);
