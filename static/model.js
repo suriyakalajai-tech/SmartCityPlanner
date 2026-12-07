@@ -641,7 +641,8 @@ import * as THREE from './vendor/three.module.js';
       }
       try{localStorage.setItem('smartcity-selected-feature',JSON.stringify({name:d.name||hit.object.name,type:d.kind||'3D feature',locality:d.locality,lat:d.lat,lon:d.lon}));}catch(e){}
       selection.innerHTML='<b>'+String(d.name||d.kind||hit.object.name).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><p>'+String(d.description||'Project demonstration geometry.').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</p>';
-    }  });
+    }
+  });
 
   async function init(){
     try{
