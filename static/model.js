@@ -162,7 +162,7 @@ import * as THREE from './vendor/three.module.js';
     put('modelLocalities',city.core);put('modelNodes',city.nodes);put('modelRoads',city.roads);put('modelFacilities',city.facilities);
     put('modelUtilitySegments',city.utilities);
     target.set(0,0,0);radius=Math.max(72,extent*1.65);cameraUpdate();
-    setLayerState();
+    Object.values(groups).forEach(group=>group.visible=false);
   }
 
 
