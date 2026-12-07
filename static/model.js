@@ -236,6 +236,56 @@ import * as THREE from './vendor/three.module.js';
     if((json.asset?.version||'')!=='2.0')throw new Error('Only GLB 2.0 models are supported.');
     return {json,bin};
   }
+  function importedVertexColors(name,source,positions){
+    const colors=new Float32Array(source.length);
+    const baseHex={
+      Terrain:0xffffff,Buildings:0xffffff,Water:0xffffff,Trails:0xffffff,Roads:0xffffff,
+      Rail:0xffffff,Airports:0xffffff,Piers:0xffffff,'Sports fields':0xffffff,
+      'Sports courts':0xffffff,'Swimming pools':0xffffff,'Running tracks':0xffffff,
+      'Power lines':0xffffff,Cranes:0xffffff,'Tanks and chimneys':0xffffff,
+      Wetlands:0xffffff,'Sand and beaches':0xffffff,Landfills:0xffffff,
+      'Slipways and marinas':0xffffff,Substations:0xffffff,'Dog parks and riding arenas':0xffffff
+    };
+    const ramps={
+      Terrain:[0x648c70,0x91ad7d,0xc5c49a,0xe0d3b2],
+      Buildings:[0xb9c4ce,0xd5d9d8,0xe7e3d8,0xf3eee3],
+      Water:[0x176f9d,0x258db7,0x48afd0],
+      Roads:[0x3e4d5b,0x566574,0x71808b],
+      Trails:[0x98704f,0xb18a63,0xc7a47b],
+      Rail:[0x354b60,0x536b7e],
+      'Sports fields':[0x4f8d62,0x77a878,0x9bbd83],
+      'Sports courts':[0x536f9e,0x748cb4],
+      'Swimming pools':[0x1c91bd,0x55c0dc],
+      Wetlands:[0x397e70,0x64a08a,0x9ab99a],
+      'Sand and beaches':[0xc9ad78,0xe0c99a,0xeee0bd],
+      'Dog parks and riding arenas':[0x65936d,0x91b17e]
+    };
+    const hex=ramps[name]||[0x8396a5,0xaab7bf];
+    const palette=hex.map(v=>new THREE.Color(v));
+    let min=Infinity,max=-Infinity;
+    for(let i=1;i<source.length;i+=3){min=Math.min(min,source[i]);max=Math.max(max,source[i]);}
+    const range=Math.max(1e-8,max-min);
+    for(let i=0;i<source.length;i+=3){
+      const y=source[i+1],t=Math.max(0,Math.min(1,(y-min)/range));
+      let c;
+      if(name==='Terrain'){
+        const q=t*(palette.length-1),idx=Math.min(palette.length-2,Math.floor(q));
+        c=palette[idx].clone().lerp(palette[idx+1],q-idx);
+      }else if(name==='Buildings'){
+        // Restrained stone-to-slate elevation tint keeps dense blocks legible.
+        const q=Math.min(1,t*.72+.12);
+        c=palette[0].clone().lerp(palette[1],q*.42).lerp(palette[2],Math.max(0,t-.45)*.45);
+        if(t>.94)c.lerp(palette[3],.24);
+      }else{
+        const spatial=.94+((Math.sin(source[i]*31.7+source[i+2]*17.3)+1)*.03);
+        const q=t*(palette.length-1),idx=Math.min(palette.length-2,Math.floor(q));
+        c=palette[idx].clone().lerp(palette[idx+1],q-idx);
+        c.multiplyScalar(spatial);
+      }
+      colors[i]=c.r;colors[i+1]=c.g;colors[i+2]=c.b;
+    }
+    return colors;
+  }
   function loadImportedGlb(arrayBuffer,fileName='Chennai GLB'){
     const {json,bin}=parseGlb(arrayBuffer);
     const rootNode=(json.nodes||[]).find(n=>n.name==='Chennai')||(json.nodes||[]).find(n=>n.extras?.bounds);
@@ -269,13 +319,8 @@ import * as THREE from './vendor/three.module.js';
         if(primitive.indices!==undefined)geometry.setIndex(new THREE.BufferAttribute(glbAccessor(json,bin,primitive.indices),1));
         else geometry.setDrawRange(0,positions.length/3);
         if(!geometry.attributes.normal)geometry.computeVertexNormals();
-        if(name==='Terrain'){
-          const low=new THREE.Color(0x7ea68a),mid=new THREE.Color(0xb5c69a),high=new THREE.Color(0xe1d4a9);
-          const colors=new Float32Array(source.length);
-          const range=Math.max(1e-9,maxY-minY);
-          for(let i=0;i<source.length;i+=3){const t=Math.max(0,Math.min(1,(source[i+1]-minY)/range));const c=t<.55?low.clone().lerp(mid,t/.55):mid.clone().lerp(high,(t-.55)/.45);colors[i]=c.r;colors[i+1]=c.g;colors[i+2]=c.b;}
-          geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-        }
+        const vertexColors=importedVertexColors(name,source,positions);
+        if(vertexColors)geometry.setAttribute('color',new THREE.BufferAttribute(vertexColors,3));
         geometry.computeBoundingSphere();
         const palette={
           Terrain:0xffffff,Buildings:0xe4ebf2,Water:0x258fc8,Trails:0xb47a53,Roads:0x526477,
@@ -285,7 +330,7 @@ import * as THREE from './vendor/three.module.js';
           Wetlands:0x4e9986,'Sand and beaches':0xe3c58d,Landfills:0x8c9b91,
           'Slipways and marinas':0x268bb3,Substations:0xdba13b,'Dog parks and riding arenas':0x78a987
         };
-        const mat=new THREE.MeshStandardMaterial({color:palette[name]||0x9aaabd,vertexColors:name==='Terrain',roughness:name==='Water'?.42:.88,metalness:name==='Water'?.04:0,side:THREE.DoubleSide});
+        const mat=new THREE.MeshStandardMaterial({color:vertexColors?0xffffff:(palette[name]||0x9aaabd),vertexColors:!!vertexColors,roughness:name==='Water'||name==='Swimming pools'?.48:name==='Buildings'?.76:.9,metalness:name==='Water'||name==='Swimming pools'?.035:0,side:THREE.DoubleSide});
         const object=new THREE.Mesh(geometry,mat);object.castShadow=false;object.receiveShadow=false;object.name=name+(meshDef.primitives.length>1?' · '+(pi+1):'');
         object.userData={kind:'Imported Chennai model layer',name,layer,classification:'TerraPrinter GLB source mesh',sourceAttribution:meta.attribution||'TerraPrinter',geographicBounds:bounds,description:name==='Buildings'?'Building footprint and extrusion geometry from the supplied Chennai 3D model. Building heights are model-derived and are not certified survey or engineering measurements.':name==='Terrain'?'Terrain mesh derived from the elevation sources identified in the GLB metadata. Vertical display exaggeration is controlled in the viewer.':'Imported '+name.toLowerCase()+' geometry from the supplied Chennai 3D model, geographically positioned from the embedded model bounds.'};
         parent.add(object);meshCount++;vertexCount+=source.length/3;
