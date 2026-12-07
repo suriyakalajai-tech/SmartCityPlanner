@@ -3,7 +3,7 @@
 {% block breadcrumb %}3D city studio{% endblock %}
 {% block content %}
 <section class="sc-model-hero sc-model-hero-clean">
-  <div><div class="sc-eyebrow">SPATIAL VISUALIZATION / CHENNAI</div><h1>3D city studio</h1><p>Use your Chennai GLB as the base 3D map. Project candidate roads, facilities and proposed utility corridors are drawn above it. Upload the model once; this browser will remember it for future visits.</p></div>
+  <div><div class="sc-eyebrow">SPATIAL VISUALIZATION / CHENNAI</div><h1>3D city studio</h1><p>Use your Chennai GLB as the base 3D map. The Water, Electricity and Drainage networks are integrated beneath its terrain. Switch between transparent-ground and cutaway views to inspect them.</p></div>
   <a class="button button-secondary" href="{{ url_for('workspace') }}">← Return to map</a>
 </section>
 <section class="sc-model-stats sc-model-stats-clean">
@@ -24,8 +24,13 @@
     </div>
     <div class="sc-model-canvas-wrap"><div id="utilityModel" role="img" aria-label="Interactive three-dimensional city and infrastructure viewer"></div><div class="sc-model-overlay"><span>3D CITY VIEW</span><span id="modelSceneStatus">LOADING CHENNAI MODEL</span></div><div class="sc-model-compass">N ↑</div><div class="sc-model-loading" id="modelLoadStatus" role="status">Preparing 3D scene…</div></div>
     <div class="sc-model-view-switch"><span>SCENE</span><button class="tool-button active" data-model-view="all" type="button">Project simulation</button><button class="tool-button" data-model-view="surface" type="button">Surface</button><button class="tool-button" data-model-view="underground" type="button">Utilities</button><button class="tool-button" data-model-view="imported" type="button" disabled id="importedSceneButton">Main Chennai map</button></div>
+    <div class="sc-underground-controls">
+      <div class="sc-underground-control-heading"><b>Underground visibility</b><small id="undergroundModeStatus">Load the Chennai GLB to reveal the integrated networks</small></div>
+      <div class="sc-underground-mode-buttons"><button class="tool-button active" data-underground-mode="hidden" type="button" disabled>Hidden</button><button class="tool-button" data-underground-mode="transparent" type="button" disabled>Transparent terrain</button><button class="tool-button" data-underground-mode="cutaway" type="button" disabled>Cutaway slice</button></div>
+      <label class="sc-underground-cut-control">Move cutaway across the city <input id="undergroundCutPosition" type="range" min="0" max="100" value="50"><span>← City section →</span></label>
+    </div>
     <div class="sc-model-layers sc-model-layers-clean">
-      <div class="sc-model-layer-heading"><b>Project overlays</b><small>Displayed above the Chennai source map · simulated unless verified</small></div>
+      <div class="sc-model-layer-heading"><b>Project overlays</b><small>Roads and facilities are surface context; utility networks are placed underground</small></div>
       <div class="sc-model-layer-grid">
         <label><input type="checkbox" data-model-layer="terrain" checked> Terrain</label>
         <label><input type="checkbox" data-model-layer="roads" checked> Candidate roads</label>

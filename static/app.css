@@ -411,3 +411,17 @@ body.sidebar-collapsed .nav-section .nav-list{padding-left:0}
 .sc-model-canvas-wrap #utilityModel{background:transparent}
 .sc-model-loading{max-width:calc(100% - 24px);white-space:normal;text-align:center}
 .sc-model-import-heading small{color:var(--accent-strong);font-weight:650}
+
+
+/* Integrated underground utility viewer */
+.sc-underground-controls{display:grid;gap:10px;padding:13px 15px;border-top:1px solid var(--line);background:var(--surface-2)}
+.sc-underground-control-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sc-underground-control-heading b{font-size:10px;color:var(--ink)}
+.sc-underground-control-heading small{font-size:9px;color:var(--muted);text-align:right}
+.sc-underground-mode-buttons{display:flex;gap:7px;flex-wrap:wrap}
+.sc-underground-mode-buttons .tool-button{font-size:9px}
+.sc-underground-mode-buttons .tool-button.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-strong)}
+.sc-underground-cut-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;font-size:9px;color:var(--muted)}
+.sc-underground-cut-control input{grid-column:1/-1;width:100%;accent-color:var(--accent-strong)}
+.sc-underground-cut-control span{grid-column:2;grid-row:1;font-size:8px}
+@media(max-width:600px){.sc-underground-control-heading{align-items:flex-start;flex-direction:column}.sc-underground-control-heading small{text-align:left}.sc-underground-mode-buttons{display:grid;grid-template-columns:1fr 1fr}.sc-underground-mode-buttons .tool-button:last-child{grid-column:1/-1}}
