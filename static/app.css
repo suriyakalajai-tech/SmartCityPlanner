@@ -425,3 +425,8 @@ body.sidebar-collapsed .nav-section .nav-list{padding-left:0}
 .sc-underground-cut-control input{grid-column:1/-1;width:100%;accent-color:var(--accent-strong)}
 .sc-underground-cut-control span{grid-column:2;grid-row:1;font-size:8px}
 @media(max-width:600px){.sc-underground-control-heading{align-items:flex-start;flex-direction:column}.sc-underground-control-heading small{text-align:left}.sc-underground-mode-buttons{display:grid;grid-template-columns:1fr 1fr}.sc-underground-mode-buttons .tool-button:last-child{grid-column:1/-1}}
+
+.sc-underground-cut-control{grid-template-columns:minmax(0,1fr) auto auto;}
+.sc-underground-cut-control input{grid-column:1/-1;grid-row:2;}
+.sc-underground-cut-control span{grid-column:2;grid-row:1;}
+.sc-underground-cut-control b{grid-column:3;grid-row:1;font-size:8px;font-weight:600;color:var(--muted);}
