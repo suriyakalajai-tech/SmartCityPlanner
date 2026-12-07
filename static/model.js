@@ -446,8 +446,20 @@ import * as THREE from './vendor/three.module.js';
     if(status)status.textContent=mode==='hidden'?'Underground networks hidden':mode==='transparent'?'Transparent terrain · underground networks visible':'Terrain cutaway · move the slice control to inspect below ground';
   }
   function updateUndergroundCut(value){
-    const percent=Number(value)/100;
-    undergroundCutX=-extent+percent*extent*2;
+    if(!importedLoaded||!importedBounds)return;
+    // Lock the cut plane to the imported GLB's actual X bounds, not the
+    // separate project simulation's extent.
+    importedBounds.setFromObject(importedRoot);
+    const minX=importedBounds.min.x,maxX=importedBounds.max.x;
+    if(!Number.isFinite(minX)||!Number.isFinite(maxX)||maxX<=minX)return;
+    const slider=document.getElementById('undergroundCutPosition');
+    const minLabel=document.getElementById('undergroundCutMinLabel');
+    const maxLabel=document.getElementById('undergroundCutMaxLabel');
+    if(slider){slider.min='0';slider.max='100';slider.step='0.1';}
+    if(minLabel)minLabel.textContent='Model edge A';
+    if(maxLabel)maxLabel.textContent='Model edge B';
+    const percent=THREE.MathUtils.clamp(Number(value)/100,0,1);
+    undergroundCutX=THREE.MathUtils.lerp(minX,maxX,percent);
     undergroundCutPlane.set(new THREE.Vector3(1,0,0),-undergroundCutX);
     importedGroups.terrain.traverse(object=>{
       if(object.isMesh&&object.material){
@@ -455,6 +467,8 @@ import * as THREE from './vendor/three.module.js';
         materials.forEach(material=>{if(material.clippingPlanes?.length)material.clippingPlanes=[undergroundCutPlane];});
       }
     });
+    const status=document.getElementById('undergroundModeStatus');
+    if(status&&undergroundMode==='cutaway')status.textContent='Cutaway position locked to imported model bounds · '+Math.round(percent*100)+'% across model';
   }
 
   function fitImportedModel(){
