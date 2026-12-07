@@ -46,7 +46,7 @@ import * as THREE from './vendor/three.module.js';
   const groups={terrain:new THREE.Group(),roads:new THREE.Group(),buildings:new THREE.Group(),
     facilities:new THREE.Group(),water:new THREE.Group(),electricity:new THREE.Group(),
     drainage:new THREE.Group(),context:new THREE.Group()};
-  Object.values(groups).forEach(g=>scene.add(g));
+  Object.values(groups).forEach(g=>{g.visible=false;scene.add(g);});
   const importedRoot=new THREE.Group();importedRoot.name='Imported Chennai source model';importedRoot.visible=false;scene.add(importedRoot);
   const importedGroups={terrain:new THREE.Group(),buildings:new THREE.Group(),water:new THREE.Group(),roads:new THREE.Group(),rail:new THREE.Group(),facilities:new THREE.Group(),utilities:new THREE.Group(),environment:new THREE.Group(),recreation:new THREE.Group()};
   Object.entries(importedGroups).forEach(([key,g])=>{g.name='Imported '+key;importedRoot.add(g);});
@@ -356,281 +356,9 @@ import * as THREE from './vendor/three.module.js';
     document.querySelectorAll('[data-underground-mode]').forEach(control=>control.disabled=false);
     updateUndergroundCut(document.getElementById('undergroundCutPosition')?.value||50);
     applyUndergroundMode('hidden');
-    document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b.dataset.modelView==='imported'));
-    fitImportedModel();
-    const status=document.getElementById('modelDataStatus');
-    if(status)status.textContent='Loaded '+meshCount+' named layers and '+vertexCount.toLocaleString()+' vertices. Geographic placement uses the GLB centre and bounds ('+Number(meta.centre?.lat||0).toFixed(5)+', '+Number(meta.centre?.lon||0).toFixed(5)+'). '+(meta.attribution||'TerraPrinter source attribution')+'.';
-    const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='CHENNAI SOURCE MODEL · GEOREFERENCED';
-    const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Chennai source model loaded · '+meshCount+' layers';
-    const importedHeading=document.getElementById('importedLayersStatus');if(importedHeading)importedHeading.textContent='Loaded · '+meshCount+' source layers';
-    if(selection)selection.innerHTML='<b>'+String(fileName).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</b><p>Geographically positioned using the centre and bounds embedded in the source GLB. Vertical display exaggeration: '+Number(document.getElementById('terrainExaggeration')?.value||4).toFixed(1)+'×. Source: '+String(meta.madeWith||'TerraPrinter')+'.</p>';
-  }
-  function buildIntegratedUtilities(data){
-    if(!data||(!importedLoaded&&importedGroups.terrain.children.length===0))return;
-    Object.values(integratedUtilityGroups).forEach(group=>{
-      while(group.children.length){const child=group.children[0];group.remove(child);child.geometry?.dispose?.();child.material?.dispose?.();}
-    });
-    importedRoot.updateMatrixWorld(true);
-    const terrainMeshes=importedGroups.terrain.children;
-    const terrainRay=new THREE.Raycaster();
-    const surfaceYAt=(x,z)=>{
-      if(!terrainMeshes.length)return 0;
-      const originY=importedBounds&&!importedBounds.isEmpty()?Math.max(100,importedBounds.max.y/Math.max(.0001,importedRoot.scale.y)+100):1000;
-      terrainRay.set(new THREE.Vector3(x,originY,z),new THREE.Vector3(0,-1,0));
-      const hits=terrainRay.intersectObjects(terrainMeshes,true);
-      return hits.length?hits[0].point.y/Math.max(.0001,importedRoot.scale.y):0;
-    };
-    const configs=[
-      {key:'water',name:'Water',color:0x1598df,radius:.045},
-      {key:'electricity',name:'Electricity',color:0xf2a51a,radius:.03},
-      {key:'drainage',name:'Drainage',color:0x16a085,radius:.05}
-    ];
-    configs.forEach(config=>{
-      const edges=data.utilities?.[config.name]||[];
-      if(!edges.length)return;
-      const geometry=new THREE.CylinderGeometry(config.radius,config.radius,1,9,1,false);
-      const material=new THREE.MeshStandardMaterial({color:config.color,roughness:.48,metalness:.12});
-      const pipes=new THREE.InstancedMesh(geometry,material,edges.length);
-      pipes.name='Underground '+config.name+' pipes';
-      pipes.castShadow=false;pipes.receiveShadow=false;
-      const dummy=new THREE.Object3D();
-      const direction=new THREE.Vector3();
-      const records=new Array(edges.length);
-      let instance=0;
-      edges.forEach(edge=>{
-        const a=nodePositions.get(edge.source),b=nodePositions.get(edge.target);
-        if(!a||!b)return;
-        const depthMetres=Number(edge.depth)||({Water:2.2,Electricity:1.1,Drainage:2.8}[config.name]);
-        const depthUnits=depthMetres*undergroundDepthExaggeration*(geoTransform?.scale||1)/1000;
-        const start=new THREE.Vector3(a.x,surfaceYAt(a.x,a.z)-depthUnits,a.z);
-        const end=new THREE.Vector3(b.x,surfaceYAt(b.x,b.z)-depthUnits,b.z);
-        direction.subVectors(end,start);
-        const length=direction.length();
-        if(length<.0001)return;
-        dummy.position.copy(start).add(end).multiplyScalar(.5);
-        dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize());
-        dummy.scale.set(1,length,1);dummy.updateMatrix();
-        pipes.setMatrixAt(instance,dummy.matrix);
-        records[instance]={id:edge.id,from:edge.source,to:edge.target,depth:depthMetres,cost:edge.cost,capacity:edge.capacity};
-        instance++;
-      });
-      if(instance===0){geometry.dispose();material.dispose();return;}
-      pipes.count=instance;pipes.instanceMatrix.needsUpdate=true;
-      pipes.userData={kind:'Underground utility network',utility:config.name,edges:records,
-        description:'Simulated '+config.name.toLowerCase()+' infrastructure routed along the project graph and placed below the imported terrain. Depth is schematic, not surveyed.'};
-      integratedUtilityGroups[config.key].add(pipes);
-    });
-    Object.values(integratedUtilityGroups).forEach(group=>group.visible=undergroundMode!=='hidden');
-  }
-
-  function applyUndergroundMode(mode){
-    undergroundMode=mode;
-    importedGroups.terrain.traverse(object=>{
-      if(!object.isMesh||!object.material)return;
-      const materials=Array.isArray(object.material)?object.material:[object.material];
-      materials.forEach(material=>{
-        material.transparent=mode==='transparent';
-        material.opacity=mode==='transparent'?.28:1;
-        material.depthWrite=mode!=='transparent';
-        material.clippingPlanes=mode==='cutaway'?[undergroundCutPlane]:[];
-        material.clipShadows=mode==='cutaway';
-        material.needsUpdate=true;
-      });
-    });
-    Object.values(integratedUtilityGroups).forEach(group=>group.visible=mode!=='hidden');
-    document.querySelectorAll('[data-underground-mode]').forEach(button=>{
-      button.classList.toggle('active',button.dataset.undergroundMode===mode);
-      button.disabled=!importedLoaded;
-    });
-    const status=document.getElementById('undergroundModeStatus');
-    if(status)status.textContent=mode==='hidden'?'Underground networks hidden':mode==='transparent'?'Transparent terrain · underground networks visible':'Terrain cutaway · move the slice control to inspect below ground';
-  }
-  function updateUndergroundCut(value){
-    if(!importedLoaded||!importedBounds)return;
-    // Lock the cut plane to the imported GLB's actual X bounds, not the
-    // separate project simulation's extent.
-    importedBounds.setFromObject(importedRoot);
-    const minX=importedBounds.min.x,maxX=importedBounds.max.x;
-    if(!Number.isFinite(minX)||!Number.isFinite(maxX)||maxX<=minX)return;
-    const slider=document.getElementById('undergroundCutPosition');
-    const minLabel=document.getElementById('undergroundCutMinLabel');
-    const maxLabel=document.getElementById('undergroundCutMaxLabel');
-    if(slider){slider.min='0';slider.max='100';slider.step='0.1';}
-    if(minLabel)minLabel.textContent='Model edge A';
-    if(maxLabel)maxLabel.textContent='Model edge B';
-    const percent=THREE.MathUtils.clamp(Number(value)/100,0,1);
-    undergroundCutX=THREE.MathUtils.lerp(minX,maxX,percent);
-    undergroundCutPlane.set(new THREE.Vector3(1,0,0),-undergroundCutX);
-    importedGroups.terrain.traverse(object=>{
-      if(object.isMesh&&object.material){
-        const materials=Array.isArray(object.material)?object.material:[object.material];
-        materials.forEach(material=>{if(material.clippingPlanes?.length)material.clippingPlanes=[undergroundCutPlane];});
-      }
-    });
-    const status=document.getElementById('undergroundModeStatus');
-    if(status&&undergroundMode==='cutaway')status.textContent='Cutaway position locked to imported model bounds · '+Math.round(percent*100)+'% across model';
-  }
-
-  function fitImportedModel(){
-    if(!importedLoaded||!importedBounds)return;
-    importedBounds.setFromObject(importedRoot);
-    const size=importedBounds.getSize(new THREE.Vector3());
-    target.copy(importedBounds.getCenter(new THREE.Vector3()));
-    const span=Math.max(size.x,size.z,size.y*1.4);
-    radius=Math.max(5,span*1.35/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))));
-    theta=.72;phi=.92;cameraUpdate();
-  }
-  const MODEL_DB='smartcityplanner-model-cache';
-  const MODEL_STORE='models';
-  function openModelStore(){
-    return new Promise((resolve,reject)=>{
-      if(!('indexedDB'in window)){reject(new Error('Browser storage is unavailable.'));return;}
-      const request=indexedDB.open(MODEL_DB,1);
-      request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(MODEL_STORE))request.result.createObjectStore(MODEL_STORE);};
-      request.onsuccess=()=>resolve(request.result);
-      request.onerror=()=>reject(request.error||new Error('Could not open browser model storage.'));
-    });
-  }
-  async function saveModelInBrowser(buffer,fileName){
-    const db=await openModelStore();
-    try{
-      await new Promise((resolve,reject)=>{
-        const tx=db.transaction(MODEL_STORE,'readwrite');
-        tx.objectStore(MODEL_STORE).put({buffer,fileName,savedAt:new Date().toISOString()},'chennai-main-model');
-        tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Could not save the model.'));
-        tx.onabort=()=>reject(tx.error||new Error('Model storage was interrupted.'));
-      });
-    }finally{db.close();}
-  }
-  async function readModelFromBrowser(){
-    const db=await openModelStore();
-    try{
-      return await new Promise((resolve,reject)=>{
-        const request=db.transaction(MODEL_STORE,'readonly').objectStore(MODEL_STORE).get('chennai-main-model');
-        request.onsuccess=()=>resolve(request.result||null);
-        request.onerror=()=>reject(request.error||new Error('Could not read the saved model.'));
-      });
-    }finally{db.close();}
-  }
-  function activateImportedBase(fit=true){
-    if(!importedLoaded)return;
-    importedRoot.visible=true;
-    const overlayKeys=['roads','facilities','water','electricity','drainage','context'];
-    document.querySelectorAll('[data-model-layer]').forEach(input=>{
-      const key=input.dataset.modelLayer,allowed=overlayKeys.includes(key);
-      input.disabled=!allowed;
-      if(['water','electricity','drainage'].includes(key)){
-        if(groups[key])groups[key].visible=false;
-        if(integratedUtilityGroups[key])integratedUtilityGroups[key].visible=allowed&&input.checked&&undergroundMode!=='hidden';
-      }else{const group=groups[key];if(group)group.visible=allowed&&input.checked;}
-    });
-    document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b.dataset.modelView==='imported'));
-    const status=document.getElementById('modelSceneStatus');if(status)status.textContent='CHENNAI SOURCE MAP · INTEGRATED UTILITIES';
-    if(fit)fitImportedModel();
-  }
-  async function loadBundledChennaiModel(){
-    const status=document.getElementById('modelLoadStatus');
-    if(status)status.textContent='Checking for a bundled Chennai model…';
-    try{
-      const response=await fetch('/static/models/chennai.glb.gz',{cache:'force-cache'});
-      if(!response.ok)throw new Error('No bundled model asset is installed.');
-      if(!('DecompressionStream'in window))throw new Error('This browser cannot decompress the bundled model.');
-      const stream=response.body.pipeThrough(new DecompressionStream('gzip'));
-      const buffer=await new Response(stream).arrayBuffer();
-      loadImportedGlb(buffer,'Chennai source model · bundled');
-      return true;
-    }catch(error){
-      console.info('No bundled Chennai model available:',error.message);
-      return false;
-    }
-  }
-  async function restoreSavedChennaiModel(){
-    try{
-      const saved=await readModelFromBrowser();
-      if(!saved?.buffer)return false;
-      loadImportedGlb(saved.buffer,saved.fileName||'Chennai source model · saved in this browser');
-      const status=document.getElementById('modelLoadStatus');
-      if(status)status.textContent='Main Chennai map restored from this browser · no re-upload needed';
-      const note=document.getElementById('modelDataStatus');
-      if(note)note.textContent='Your Chennai GLB was restored from this browser’s local storage. Project roads, facilities and proposed utility corridors are displayed as overlays. The file is stored only in this browser profile and is not synced to other devices.';
-      return true;
-    }catch(error){
-      console.warn('Saved Chennai model could not be restored:',error);
-      return false;
-    }
-  }
-  document.getElementById('glbModelFile')?.addEventListener('change',async e=>{
-    const file=e.target.files?.[0];if(!file)return;
-    const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Loading and validating '+file.name+'…';
-    try{
-      const buffer=await file.arrayBuffer();
-      loadImportedGlb(buffer,file.name);
-      try{
-        await saveModelInBrowser(buffer,file.name);
-        if(loadStatus)loadStatus.textContent='Main Chennai map loaded and saved in this browser · future visits will restore it automatically';
-      }catch(storageError){
-        console.warn('Model loaded but browser storage failed:',storageError);
-        if(loadStatus)loadStatus.textContent='Model loaded for this visit, but browser storage failed: '+storageError.message;
-      }
-    }catch(error){console.error('GLB import failed',error);if(loadStatus)loadStatus.textContent='Could not load model: '+error.message;}
-    finally{e.target.value='';}
-  });
-  document.querySelectorAll('[data-import-layer]').forEach(input=>input.addEventListener('change',()=>{const g=importedGroups[input.dataset.importLayer];if(g)g.visible=input.checked;}));
-
-  function setLayerState(){
-    const overlayKeys=['roads','facilities','water','electricity','drainage','context'];
-    document.querySelectorAll('[data-model-layer]').forEach(input=>{
-      const key=input.dataset.modelLayer;
-      if(importedLoaded&&importedRoot.visible&&overlayKeys.includes(key)){
-        if(['water','electricity','drainage'].includes(key)){
-          if(groups[key])groups[key].visible=false;
-          if(integratedUtilityGroups[key])integratedUtilityGroups[key].visible=input.checked&&undergroundMode!=='hidden';
-        }else if(groups[key])groups[key].visible=input.checked;
-      }else if(groups[key])groups[key].visible=input.checked;
-    });
-  }
-  document.querySelectorAll('[data-model-layer]').forEach(input=>input.addEventListener('change',setLayerState));
-  document.querySelectorAll('[data-underground-mode]').forEach(button=>button.addEventListener('click',()=>{
-    if(!importedLoaded)return;
-    applyUndergroundMode(button.dataset.undergroundMode);setLayerState();
-  }));
-  document.getElementById('undergroundCutPosition')?.addEventListener('input',event=>updateUndergroundCut(event.target.value));
-  document.getElementById('undergroundDepthExaggeration')?.addEventListener('input',event=>{
-    undergroundDepthExaggeration=Number(event.target.value)||120;
-    const output=document.getElementById('undergroundDepthExaggerationValue');if(output)output.textContent=undergroundDepthExaggeration+'×';
-    if(importedLoaded)buildIntegratedUtilities(projectData);
-  });
-  document.querySelectorAll('[data-model-view]').forEach(button=>button.addEventListener('click',()=>{
-    const view=button.dataset.modelView;
-    document.querySelectorAll('[data-model-view]').forEach(b=>b.classList.toggle('active',b===button));
-    if(importedLoaded){
-      importedRoot.visible=true;
-      const selected=view==='surface'?['roads','facilities','context']:
-        view==='underground'?['roads','water','electricity','drainage','context']:
-        ['roads','facilities','water','electricity','drainage','context'];
-      document.querySelectorAll('[data-model-layer]').forEach(x=>{x.checked=selected.includes(x.dataset.modelLayer);});
-      document.querySelectorAll('[data-import-layer]').forEach(x=>{
-        x.checked=view==='surface'
-          ?['terrain','buildings','water','roads','environment','recreation','facilities'].includes(x.dataset.importLayer)
-          :view==='underground'
-            ?['terrain','buildings','roads','water','rail','environment','recreation'].includes(x.dataset.importLayer)
-            :x.dataset.importLayer!=='utilities'||x.checked;
-        const group=importedGroups[x.dataset.importLayer];if(group)group.visible=x.checked;
-      });
-      applyUndergroundMode(view==='underground'?(undergroundMode==='hidden'?'transparent':undergroundMode):'hidden');
-      activateImportedBase(true);setLayerState();return;
-    }
-    importedRoot.visible=false;Object.values(groups).forEach(g=>g.visible=true);
-    if(view==='surface'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['terrain','roads','buildings','facilities','context'].includes(x.dataset.modelLayer));}
-    else if(view==='underground'){document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=['roads','water','electricity','drainage','context'].includes(x.dataset.modelLayer));}
-    else {document.querySelectorAll('[data-model-layer]').forEach(x=>x.checked=true);}
-    const sceneStatus=document.getElementById('modelSceneStatus');if(sceneStatus)sceneStatus.textContent='PROJECT SIMULATION · APPROXIMATE GEOMETRY';
-    document.querySelectorAll('[data-model-layer]').forEach(x=>x.disabled=false);
-    setLayerState();
-  }));
-  document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{const factor=Number(e.target.value);if(terrainGeometry&&terrainBaseHeights){const p=terrainGeometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();}if(importedLoaded){importedRoot.scale.y=factor;fitImportedModel();}const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
+    document.getElementById('terrainExaggeration')?.addEventListener('input',e=>{const factor=Number(e.target.value);if(terrainGeometry&&terrainBaseHeights){const p=terrainGeometry.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,terrainBaseHeights[i]*factor);p.needsUpdate=true;terrainGeometry.computeVertexNormals();}if(importedLoaded){importedRoot.scale.y=factor;fitImportedModel();}const out=document.getElementById('terrainExaggerationValue');if(out)out.textContent=factor.toFixed(2)+'×';});
   document.getElementById('resetModel')?.addEventListener('click',()=>{
-    theta=.82;phi=.88;if(importedLoaded&&importedRoot.visible){fitImportedModel();}else{radius=Math.max(72,extent*1.65);target.set(0,0,0);cameraUpdate();}
+    theta=.72;phi=.92;if(importedLoaded&&importedRoot.visible)fitImportedModel();
   });
 
   let pointer=null,moved=false;
@@ -651,7 +379,7 @@ import * as THREE from './vendor/three.module.js';
     const r=renderer.domElement.getBoundingClientRect();
     mouse.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
     ray.setFromCamera(mouse,camera);
-    const targets=[...Object.values(groups),...(importedRoot.visible?[importedRoot]:[])].filter(g=>g.visible);
+    const targets=importedRoot.visible?[importedRoot]:[];
     const hit=ray.intersectObjects(targets,true).find(h=>h.object.userData?.kind||h.object.userData?.description);
     if(hit&&selection){
       const d=hit.object.userData;
@@ -671,16 +399,15 @@ import * as THREE from './vendor/three.module.js';
       const data=await response.json();
       if(!Array.isArray(data.nodes)||!Array.isArray(data.roads))throw new Error('Planning data is incomplete.');
       buildCity(data);
-      const initialStatus=document.getElementById('modelLoadStatus');if(initialStatus)initialStatus.textContent='Project simulation ready · loading Chennai source model';
-      try{const geoResponse=await fetch('/api/demo-layers');if(geoResponse.ok){const geo=await geoResponse.json();addSuppliedBuildings(geo.layers?.buildings);}}catch(e){console.warn('Supplied building footprints unavailable',e);}
-      try{const selected=JSON.parse(localStorage.getItem('smartcity-selected-feature')||'null');const key=selected?.locality||selected?.name;const p=nodePositions.get(key);if(p){target.set(p.x,0,p.z);radius=Math.max(18,extent*.42);cameraUpdate();if(selection)selection.innerHTML='<b>'+String(selected.name||key).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]))+'</b><p>Map selection synchronised. Coordinates and attributes remain subject to the selected feature classification.</p>';}}catch(e){}
+      Object.values(groups).forEach(group=>group.visible=false);
+      const initialStatus=document.getElementById('modelLoadStatus');if(initialStatus)initialStatus.textContent='Loading your imported Chennai model…';
       const restored=await restoreSavedChennaiModel();
       if(!restored){
         const bundled=await loadBundledChennaiModel();
         if(!bundled){
           const status=document.getElementById('modelDataStatus');
-          if(status)status.textContent='Upload your Chennai GLB once using “Upload Chennai model”. It will be saved in this browser and automatically restored on future visits. The GLB geographic bounds are used to position the project overlays.';
-          const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Waiting for your first Chennai model upload';
+          if(status)status.textContent='Upload the imported Chennai GLB once. It is saved in this browser and restored automatically on future visits. Only the imported source model and three simulated underground networks are shown.';
+          const loadStatus=document.getElementById('modelLoadStatus');if(loadStatus)loadStatus.textContent='Waiting for imported Chennai model · upload the GLB to begin';
         }
       }
     }catch(error){
