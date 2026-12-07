@@ -3,72 +3,69 @@
 {% block breadcrumb %}3D city studio{% endblock %}
 {% block content %}
 <section class="sc-model-hero sc-model-hero-clean">
-  <div><div class="sc-eyebrow">SPATIAL VISUALIZATION / CHENNAI</div><h1>3D city studio</h1><p>Use your Chennai GLB as the base 3D map. The Water, Electricity and Drainage networks are integrated beneath its terrain. Switch between transparent-ground and cutaway views to inspect them.</p></div>
+  <div><div class="sc-eyebrow">SPATIAL VISUALIZATION / CHENNAI</div><h1>Imported Chennai 3D model</h1><p>The original Chennai model is the only city scene. Water, Electricity and Drainage are separate simulated networks routed below its terrain.</p></div>
   <a class="button button-secondary" href="{{ url_for('workspace') }}">← Return to map</a>
 </section>
-<section class="sc-model-stats sc-model-stats-clean">
-  <article><small>LOCALITIES</small><b id="modelLocalities">—</b><span>Approximate anchors</span></article>
-  <article><small>PLANNING NODES</small><b id="modelNodes">—</b><span>Local graph</span></article>
-  <article><small>ROAD LINKS</small><b id="modelRoads">—</b><span>Candidate links</span></article>
-  <article><small>FACILITIES</small><b id="modelFacilities">—</b><span>Illustrative locations</span></article>
-</section>
-<div class="sc-model-layout sc-model-layout-clean">
+<div class="sc-model-layout sc-model-layout-clean sc-model-layout-imported-only">
   <section class="panel sc-model-viewer">
     <div class="sc-model-toolbar sc-model-toolbar-clean">
-      <div><b>3D scene viewer</b><small>Drag to orbit · Scroll to zoom · Click geometry to inspect</small></div>
+      <div><b>Imported city model</b><small>Drag to orbit · Scroll to zoom · Click a utility pipe to inspect it</small></div>
       <div class="sc-model-toolbar-actions">
-        <label class="button button-secondary sc-model-upload-button" for="glbModelFile">Upload / replace Chennai model</label>
+        <label class="button button-secondary sc-model-upload-button" for="glbModelFile">Upload / replace imported model</label>
         <input id="glbModelFile" type="file" accept=".glb,model/gltf-binary" hidden>
-        <button class="tool-button" id="resetModel" type="button">Reset view</button>
+        <button class="tool-button" id="resetModel" type="button">Fit model</button>
       </div>
     </div>
-    <div class="sc-model-canvas-wrap"><div id="utilityModel" role="img" aria-label="Interactive three-dimensional city and infrastructure viewer"></div><div class="sc-model-overlay"><span>3D CITY VIEW</span><span id="modelSceneStatus">LOADING CHENNAI MODEL</span></div><div class="sc-model-compass">N ↑</div><div class="sc-model-loading" id="modelLoadStatus" role="status">Preparing 3D scene…</div></div>
-    <div class="sc-model-view-switch"><span>SCENE</span><button class="tool-button active" data-model-view="all" type="button">Project simulation</button><button class="tool-button" data-model-view="surface" type="button">Surface</button><button class="tool-button" data-model-view="underground" type="button">Utilities</button><button class="tool-button" data-model-view="imported" type="button" disabled id="importedSceneButton">Main Chennai map</button></div>
-    <div class="sc-underground-controls">
-      <div class="sc-underground-control-heading"><b>Underground visibility</b><small id="undergroundModeStatus">Load the Chennai GLB to reveal the integrated networks</small></div>
-      <div class="sc-underground-mode-buttons"><button class="tool-button active" data-underground-mode="hidden" type="button" disabled>Hidden</button><button class="tool-button" data-underground-mode="transparent" type="button" disabled>Transparent terrain</button><button class="tool-button" data-underground-mode="cutaway" type="button" disabled>Cutaway slice</button></div>
-      <label class="sc-underground-cut-control">Move cutaway across the imported model <input id="undergroundCutPosition" type="range" min="0" max="100" step="0.1" value="50"><span id="undergroundCutMinLabel">Model edge A</span><b id="undergroundCutMaxLabel">Model edge B</b></label>
-      <label class="sc-underground-cut-control">Vertical depth display exaggeration <input id="undergroundDepthExaggeration" type="range" min="20" max="200" step="5" value="120"><b id="undergroundDepthExaggerationValue">120×</b></label>
+    <div class="sc-model-canvas-wrap">
+      <div id="utilityModel" role="img" aria-label="Imported Chennai 3D model with optional underground utility networks"></div>
+      <div class="sc-model-overlay"><span>IMPORTED CITY MODEL</span><span id="modelSceneStatus">WAITING FOR MODEL</span></div>
+      <div class="sc-model-compass">N ↑</div>
+      <div class="sc-model-loading" id="modelLoadStatus" role="status">Restoring imported Chennai model…</div>
     </div>
-    <div class="sc-model-layers sc-model-layers-clean">
-      <div class="sc-model-layer-heading"><b>Project overlays</b><small>Roads and facilities are surface context; utility networks are placed underground</small></div>
-      <div class="sc-model-layer-grid">
-        <label><input type="checkbox" data-model-layer="terrain" checked> Terrain</label>
-        <label><input type="checkbox" data-model-layer="roads" checked> Candidate roads</label>
-        <label><input type="checkbox" data-model-layer="buildings" checked> Sample buildings</label>
-        <label><input type="checkbox" data-model-layer="facilities" checked> Facilities</label>
-        <label><input type="checkbox" data-model-layer="water" checked> Water network</label>
-        <label><input type="checkbox" data-model-layer="electricity" checked> Electricity</label>
-        <label><input type="checkbox" data-model-layer="drainage" checked> Drainage</label>
-        <label><input type="checkbox" data-model-layer="context" checked> Locality anchors</label>
+    <section class="sc-underground-controls sc-underground-controls-minimal">
+      <div class="sc-underground-control-heading"><b>Underground networks</b><small id="undergroundModeStatus">Load the imported model to enable the three networks</small></div>
+      <div class="sc-model-layer-grid sc-utility-toggle-grid">
+        <label><input type="checkbox" data-utility-toggle="water" checked disabled><i class="swatch swatch-water"></i> Water</label>
+        <label><input type="checkbox" data-utility-toggle="electricity" checked disabled><i class="swatch swatch-power"></i> Electricity</label>
+        <label><input type="checkbox" data-utility-toggle="drainage" checked disabled><i class="swatch swatch-drainage"></i> Drainage</label>
       </div>
-      <div class="sc-model-layer-heading sc-model-import-heading"><b>Chennai source model layers</b><small id="importedLayersStatus">Waiting for the Chennai model to be uploaded or restored…</small></div>
-      <div class="sc-model-layer-grid">
-        <label><input type="checkbox" data-import-layer="terrain" checked disabled> Terrain</label>
-        <label><input type="checkbox" data-import-layer="buildings" checked disabled> Buildings</label>
-        <label><input type="checkbox" data-import-layer="water" checked disabled> Water</label>
-        <label><input type="checkbox" data-import-layer="roads" checked disabled> Roads & trails</label>
-        <label><input type="checkbox" data-import-layer="rail" checked disabled> Railways</label>
-        <label><input type="checkbox" data-import-layer="facilities" checked disabled> Facilities & ports</label>
-        <label><input type="checkbox" data-import-layer="utilities" checked disabled> Power & utilities</label>
-        <label><input type="checkbox" data-import-layer="environment" checked disabled> Wetlands & coast</label>
-        <label><input type="checkbox" data-import-layer="recreation" checked disabled> Recreation</label>
+      <div class="sc-underground-mode-buttons">
+        <button class="tool-button active" data-underground-mode="hidden" type="button" disabled>Networks hidden</button>
+        <button class="tool-button" data-underground-mode="transparent" type="button" disabled>Transparent terrain</button>
+        <button class="tool-button" data-underground-mode="cutaway" type="button" disabled>Cutaway slice</button>
       </div>
-      <label class="sc-terrain-control">Vertical display exaggeration <input id="terrainExaggeration" type="range" min="1" max="8" step="0.25" value="4"><b id="terrainExaggerationValue">4.00×</b></label>
-    </div>
+      <label class="sc-underground-cut-control">Move cutaway across the imported model
+        <input id="undergroundCutPosition" type="range" min="0" max="100" step="0.1" value="50" disabled>
+        <span id="undergroundCutMinLabel">Model edge A</span><b id="undergroundCutMaxLabel">Model edge B</b>
+      </label>
+      <label class="sc-underground-cut-control">Vertical depth display exaggeration
+        <input id="undergroundDepthExaggeration" type="range" min="20" max="200" step="5" value="120" disabled>
+        <b id="undergroundDepthExaggerationValue">120×</b>
+      </label>
+    </section>
   </section>
   <aside class="sc-model-rail sc-model-rail-clean">
-    <section class="panel sc-model-inspector"><div class="sc-eyebrow">OBJECT INSPECTOR</div><h2>Selected element</h2><div id="modelSelection" class="sc-model-selection">Select a visible building, locality marker, facility or infrastructure element to inspect its available attributes.</div></section>
-    <section class="panel sc-model-legend"><div class="sc-eyebrow">VISUAL KEY</div><h2>Scene categories</h2>
-      <div><i class="swatch swatch-terrain"></i><span><b>Terrain & green space</b><small>Surface context</small></span></div>
-      <div><i class="swatch swatch-building"></i><span><b>Buildings</b><small>Supplied or sample footprints</small></span></div>
-      <div><i class="swatch swatch-road"></i><span><b>Roads & rail</b><small>Transport context</small></span></div>
-      <div><i class="swatch swatch-water"></i><span><b>Water</b><small>Water features and network</small></span></div>
-      <div><i class="swatch swatch-power"></i><span><b>Power & utilities</b><small>Infrastructure context</small></span></div>
-      <div><i class="swatch swatch-facility"></i><span><b>Facilities</b><small>Service locations</small></span></div>
+    <section class="panel sc-model-inspector"><div class="sc-eyebrow">OBJECT INSPECTOR</div><h2>Selected element</h2><div id="modelSelection" class="sc-model-selection">Select an underground pipe after enabling a network to inspect its simulated connection, depth and capacity assumptions.</div></section>
+    <section class="panel sc-model-legend"><div class="sc-eyebrow">UTILITY KEY</div><h2>Underground systems</h2>
+      <div><i class="swatch swatch-water"></i><span><b>Water</b><small>Simulated water corridor</small></span></div>
+      <div><i class="swatch swatch-power"></i><span><b>Electricity</b><small>Simulated electrical corridor</small></span></div>
+      <div><i class="swatch swatch-drainage"></i><span><b>Drainage</b><small>Simulated drainage corridor</small></span></div>
     </section>
-    <section class="sc-model-note"><b>Model provenance</b><p id="modelDataStatus">Loading the local planning graph…</p><p>The GLB is the base map for this 3D page only. Project road links, facilities and utility corridors are separate overlays; simulated layers are not verified municipal assets. Geographic placement uses the GLB’s embedded bounds and is not survey-grade control-point registration. Source attribution and elevation provenance are shown when the file is loaded.</p></section>
+    <section class="sc-model-note"><b>Model and data provenance</b><p id="modelDataStatus">Restoring the Chennai source model from this browser…</p><p>The imported GLB remains the base city model, including its original terrain, buildings, roads and other source layers. Utility routes are generated from the local project graph and positioned beneath the imported terrain. Their alignment and depth are illustrative, not verified municipal infrastructure or construction data.</p></section>
   </aside>
 </div>
 {% endblock %}
-{% block head %}<script type="module" src="{{ url_for('static', filename='model.js') }}"></script>{% endblock %}
+{% block head %}
+<style>
+.sc-model-layout-imported-only{grid-template-columns:minmax(0,1fr) 330px;align-items:start}
+.sc-utility-toggle-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin:14px 0}
+.sc-utility-toggle-grid label{display:flex;align-items:center;gap:9px;min-height:42px;padding:9px 12px;border:1px solid #dce4ed;border-radius:10px;background:#fff;font-weight:650}
+.sc-utility-toggle-grid .swatch{flex:0 0 10px}
+.swatch-drainage{background:#16a085}
+.sc-underground-controls-minimal{padding:18px 20px}
+.sc-underground-controls-minimal .sc-underground-mode-buttons{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0}
+.sc-underground-controls-minimal .sc-underground-cut-control{margin-top:14px}
+@media(max-width:1050px){.sc-model-layout-imported-only{grid-template-columns:1fr}.sc-utility-toggle-grid{grid-template-columns:1fr}}
+</style>
+<script type="module" src="{{ url_for('static', filename='model.js') }}"></script>
+{% endblock %}
